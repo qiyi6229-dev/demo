@@ -1,0 +1,2468 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>过日子 · 0.1 Demo · 2D 卡通版（星露谷风格）</title>
+<style>
+:root{
+  --bg:#f3ede0; --panel:#fffaf0; --panel-2:#f9f1e1; --line:#dac8a8;
+  --ink:#3d2f24; --ink-2:#786852; --blue:#9c5a2c; --blue-soft:#f4e4cd;
+  --teal:#4c8c4a; --teal-soft:#e5f1df; --amber:#c98222; --amber-soft:#fdf1de;
+  --red:#c04b45; --red-soft:#fbeae8; --green:#3d8b5b; --green-soft:#e7f3ea;
+  --radius:10px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:13px/1.55 "PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:5px 10px;transition:.15s}
+button:hover{border-color:var(--blue);color:var(--blue)}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+button.primary:hover{background:#255b95;color:#fff}
+button.warn{background:var(--amber-soft);border-color:#e6c896;color:#965d14}
+button.danger{background:var(--red-soft);border-color:#e6b5b1;color:var(--red)}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select{font:inherit;border:1px solid var(--line);border-radius:6px;padding:4px 7px;background:var(--panel);color:var(--ink)}
+.topbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.topbar h1{margin:0;font-size:15px;font-weight:600;letter-spacing:.02em}
+.topbar .sub{color:var(--ink-2);font-size:11px;margin-left:4px}
+.clock{display:flex;align-items:center;gap:8px;margin-left:auto;background:var(--blue-soft);color:var(--blue);padding:5px 12px;border-radius:8px;font-weight:600;font-variant-numeric:tabular-nums}
+.controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;padding:12px 16px;align-items:start}
+@media(max-width:1100px){.layout{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.card > header{padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel-2);font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.card > header small{font-weight:400;color:var(--ink-2)}
+.map-wrap{padding:10px;overflow:auto;position:relative}
+.map-stage{position:relative;width:1232px;height:784px;transform-origin:top left;background:#a8dc7c;border:1px solid #86b964;border-radius:8px;overflow:hidden}
+#scene3d{display:block;width:1232px;height:784px;touch-action:none;cursor:move}
+.view3d-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 10px;border-top:1px solid var(--line);background:var(--panel-2)}
+.view3d-bar button{font-size:11.5px;padding:4px 9px}
+.view3d-bar .vinfo{font-size:11px;color:var(--ink-2);margin-left:auto;font-variant-numeric:tabular-nums}
+.actor-bubble{position:absolute;z-index:16;transform:translate(-50%,-100%);background:#262b33;color:#fff;font-size:11px;padding:3px 8px;border-radius:6px;white-space:nowrap;pointer-events:none}
+.actor-bubble::after{content:"";position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);border:4px solid transparent;border-top-color:#262b33}
+.pose-now{background:var(--blue-soft);border:1px solid #c9dff5;border-radius:7px;padding:8px 10px;margin:8px 10px 0;font-size:11.5px}
+.pose-now b{color:var(--blue)}
+.pose-now .desc{color:var(--ink-2);margin-top:4px;line-height:1.5}
+.pose-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:8px 10px}
+.pose-grid button{font-size:11px;padding:5px 4px;text-align:left}
+.pose-grid button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.side{display:flex;flex-direction:column;gap:10px}
+.stat-row{display:flex;align-items:center;gap:8px;margin:5px 0}
+.stat-row .lbl{width:68px;color:var(--ink-2);flex:none}
+.bar{flex:1;height:8px;background:#eceae4;border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:5px;transition:width .25s}
+.stat-row .val{width:46px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.tag{font-size:11px;padding:2px 7px;border-radius:5px;background:var(--panel-2);border:1px solid var(--line)}
+.tag.on{background:var(--red-soft);border-color:#e6b5b1;color:var(--red)}
+.tag.good{background:var(--green-soft);border-color:#b4d6bf;color:var(--green)}
+.btn-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px}
+.btn-grid button{font-size:12px;padding:6px 4px}
+.depot-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:10px}
+.depot-item{background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:5px 7px;display:flex;justify-content:space-between;font-size:11px}
+.depot-item b{font-variant-numeric:tabular-nums}
+.logbox{max-height:210px;overflow:auto;padding:6px 10px;font-size:11.5px}
+.logline{padding:3px 0;border-bottom:1px dashed #ece9e2;color:var(--ink-2)}
+.logline b{color:var(--ink)}
+.logline.hi{color:var(--blue)}
+.logline.bad{color:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{background:var(--panel-2);color:var(--ink-2);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+pre.json{margin:0;padding:10px;max-height:180px;overflow:auto;background:#f8f7f3;font:11px/1.45 Consolas,monospace;color:#3a404a;white-space:pre-wrap;word-break:break-all}
+.bottom{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 16px 16px}
+@media(max-width:900px){.bottom{grid-template-columns:1fr}}
+.hint{padding:8px 12px;color:var(--ink-2);font-size:11.5px;background:var(--panel-2);border-top:1px solid var(--line)}
+.toast{position:fixed;right:20px;bottom:20px;background:#262b33;color:#fff;padding:9px 14px;border-radius:8px;font-size:12px;z-index:99;display:none}
+.row-flex{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 10px}
+.kv{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed #ece9e2}
+.kv span:last-child{font-weight:600;font-variant-numeric:tabular-nums}
+.input-row{display:flex;gap:6px;align-items:center;padding:8px 10px;flex-wrap:wrap}
+.input-row input[type=file]{font-size:11px;max-width:180px}
+.studio-mask{position:fixed;inset:0;z-index:100;background:rgba(22,28,25,.62);display:flex;align-items:center;justify-content:center;padding:16px}
+.studio-mask[hidden]{display:none}
+.studio-panel{width:min(1420px,100%);height:min(940px,100%);background:#f7f0dd;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.28);display:flex;flex-direction:column;overflow:hidden}
+.studio-head{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel-2)}
+.studio-head h2{font-size:16px;margin:0}
+.studio-head .sub{font-size:11.5px;color:var(--ink-2);flex:1}
+.studio-body{display:flex;flex:1;min-height:0}
+.studio-main{flex:1;display:flex;flex-direction:column;min-width:0}
+.studio-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px;overflow:hidden}
+#studioCanvas{width:100%;height:100%;max-width:1232px;max-height:784px;object-fit:contain;border:1px solid #86b964;border-radius:8px;cursor:move;touch-action:none}
+.studio-ctrl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;border-top:1px solid var(--line);background:var(--panel-2)}
+.studio-ctrl input[type=range]{width:150px}
+.studio-ctrl .st-info{font-size:11px;color:var(--ink-2);margin-left:auto;font-variant-numeric:tabular-nums}
+.studio-side{width:306px;border-left:1px solid var(--line);background:#fff;display:flex;flex-direction:column;overflow:auto}
+.studio-poses{display:flex;flex-direction:column;gap:5px;padding:10px}
+.studio-poses button{text-align:left;font-size:12px;padding:7px 10px}
+.studio-poses button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.studio-detail{padding:2px 12px 14px;font-size:11.5px;color:var(--ink-2);line-height:1.65}
+.studio-detail b{color:var(--ink)}
+.studio-detail .kf{margin-top:8px;padding:8px 10px;border-radius:7px;background:var(--blue-soft);border:1px solid #c9dff5;color:#2d4c6b}
+.studio-detail .kf div{padding:2px 0}
+.studio-detail .ids{margin-top:8px;font-family:ui-monospace,Consolas,monospace;font-size:10.5px;word-break:break-all}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div><h1>过日子 · 0.1 Demo · 2D 卡通</h1><span class="sub">俯视像素社区（星露谷风格） · 2D 小人 8 项具体动作 · 固定 24 步/天（1 步 = 1 小时）</span></div>
+  <div class="clock"><span id="clockText">第 1 天 周一 00:00</span><span id="phaseText" style="font-size:11px;opacity:.8"></span></div>
+  <div class="controls">
+    <button id="btnPlay" class="primary">播放</button>
+    <button id="btnStep">单步 +1 步</button>
+    <button id="btnWeek">跑完本周</button>
+    <button id="btnJumpRehearse" title="跳到周二 09:00 看排练">→ 周二排练</button>
+    <button id="btnJumpShow" title="跳到周六 15:00 看演出">→ 周六演出</button>
+    <button id="btnJumpBusk" title="跳到周日 13:00 看随机地点卖唱／路口驱赶">→ 周日卖唱</button>
+    <button id="btnReset">重置</button>
+    <button id="btnStudio" class="primary" title="脱离社区地图，单独循环预览 2D 小人的 8 项动作">单独预览动作</button>
+    <select id="selSpeed" title="播放速度"><option value="900">1x</option><option value="450">2x</option><option value="180">4x</option></select>
+    <label style="font-size:11px;color:var(--ink-2)"><input type="checkbox" id="chkFixed" checked> 固定随机种子</label>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="card">
+    <header><span>2D 社区地图 · 西岸居住 / 中央跨河广场 / 东岸工作</span><small id="mapMeta">30 块建设用地 · 门固定朝南 · 拖拽建筑重排、拖拽空白平移镜头</small></header>
+    <div class="map-wrap" id="mapWrap">
+      <div class="map-stage" id="mapStage">
+        <canvas id="scene3d" width="1232" height="784"></canvas>
+        <div class="actor-bubble" id="actorBubble"></div>
+      </div>
+    </div>
+    <div class="view3d-bar">
+      <button id="viewLeft" title="镜头向左平移">◀ 左移</button>
+      <button id="viewRight" title="镜头向右平移">右移 ▶</button>
+      <button id="viewTilt" title="切换建筑立面高度">↕ 立面</button>
+      <button id="viewZoomIn" title="放大">＋</button>
+      <button id="viewZoomOut" title="缩小">－</button>
+      <button id="viewFocus">聚焦小人</button>
+      <button id="viewReset">全览 / 重置视角</button>
+      <span class="vinfo" id="viewInfo"></span>
+    </div>
+    <div class="hint" id="dragHint">拖拽任意非固定建筑重排布局（红框表示非法将回弹）；拖拽空白处平移镜头，滚轮缩放；建筑不得压道路、河流或广场，且须为南向门口留出空间。</div>
+    <div class="input-row" style="border-top:1px solid var(--line)">
+      <button id="btnAltMap" title="先导出当前角色参数包，再挂到一张完全不同的地图上试跑">导出并挂载到地图 B 试跑</button>
+      <button id="btnDefaultMap">回到默认地图</button>
+      <span class="hint" id="mapCompat" style="flex:1;min-width:170px;border:0;padding:0">当前：默认地图 A（44×28）· 角色包可直接移植</span>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <header><span>音乐剧演员 · 状态</span><small id="qualityTag">系数 1.00</small></header>
+      <div style="padding:6px 12px" id="statsBox"></div>
+      <div class="tags" style="padding:0 12px 10px" id="statusTags"></div>
+    </div>
+
+    <div class="card">
+      <header><span>2D 像素小人 · 姿态与动作</span><small>社区内预览 4 秒 · 顶栏可单独预览</small></header>
+      <div class="pose-now" id="poseInfo"></div>
+      <div class="pose-grid" id="poseGrid"></div>
+    </div>
+
+    <div class="card">
+      <header><span>主动交互 · 导出 / 导入</span><small>手动触发</small></header>
+      <div class="btn-grid">
+        <button id="actInvite" class="warn">受邀演出（覆盖当日）</button>
+        <button id="actPasture">对生物唱歌 1 步</button>
+        <button id="actForage">采风 1 步 +3 健康</button>
+        <button id="actBow">周五拜台</button>
+        <button id="actDrink">酒吧喝酒 1.5 na</button>
+        <button id="actRepair">机械师修道具 1 na</button>
+        <button id="actCostume">杂货铺买戏服 2~4</button>
+        <button id="actMend">清洗缝补 0.5 na</button>
+        <button id="actProp">修理匠淘道具 1~3</button>
+        <button id="actBeg">受伤索物资 ×2</button>
+      </div>
+      <div class="input-row">
+        <select id="selBioTarget" title="对生物唱歌的目标（校验生效范围）"></select>
+        <input type="file" id="fileImage" accept="image/*" title="导入角色图片替换点占位">
+        <input type="file" id="fileActions" accept=".json,application/json" title="导入动作清单 JSON">
+        <button id="btnExport">导出角色包</button>
+        <button id="btnExportParams" class="primary">导出角色参数</button>
+      </div>
+      <div class="hint" id="spriteInfo" style="border-top:1px solid var(--line)">sprite: dot / idle_hum</div>
+      <div class="hint" id="bioScopeInfo"></div>
+    </div>
+
+    <div class="card">
+      <header><span>角色参数 · 可调 / 导出 / 导入</span><small id="paramMeta">roleparams/1.0 · 24 步/天</small></header>
+      <div id="paramBox" style="max-height:210px;overflow:auto;padding:4px 10px"></div>
+      <div class="input-row" style="border-top:1px solid var(--line)">
+        <button id="btnApplyParams">应用参数</button>
+        <button id="btnResetParams">恢复默认</button>
+        <input type="file" id="fileParams" accept=".json,application/json" title="导入角色参数 JSON">
+        <button id="btnExportParams2">导出参数 JSON</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <header><span>公共仓库 · 交换层</span><small id="depotNet">本笔交易 —</small></header>
+      <div class="depot-grid" id="depotBox"></div>
+      <div class="hint">个人账与仓库账分离，统一经 give / take 结算；食物在 0.1 暂按 1 单位 = 1 na 与仓库流通。</div>
+    </div>
+
+    <div class="card">
+      <header><span>行动单 · 8 字段接口</span><small>rolepack/1.0</small></header>
+      <pre class="json" id="orderJson">等待首个 tick...</pre>
+    </div>
+  </div>
+</div>
+
+<div class="bottom">
+  <div class="card">
+    <header><span>本周经济核算</span><small>验证基础周账 −3 na</small></header>
+    <div style="padding:4px 12px 10px" id="ledgerBox"></div>
+  </div>
+  <div class="card">
+    <header><span>事件日志</span><small id="logCount">0 条</small></header>
+    <div class="logbox" id="logBox"></div>
+  </div>
+</div>
+
+<div class="studio-mask" id="studioMask" hidden>
+  <div class="studio-panel">
+    <div class="studio-head">
+      <h2>2D 像素小人 · 动作预览室</h2>
+      <span class="sub">独立像素立绘视口 · 不驱动社区时间步 · 可逐帧查看姿态</span>
+      <button id="stClose">返回社区 ✕</button>
+    </div>
+    <div class="studio-body">
+      <div class="studio-main">
+        <div class="studio-stage"><canvas id="studioCanvas" width="1232" height="784"></canvas></div>
+        <div class="studio-ctrl">
+          <button id="stPlay" class="primary">暂停</button>
+          <button id="stSlow">－ 慢</button>
+          <button id="stFast">＋ 快</button>
+          <button id="stPrev">◀ 上一动作</button>
+          <button id="stNext">下一动作 ▶</button>
+          <label style="font-size:11px">相位 <input type="range" id="stPhase" min="0" max="999" value="0"></label>
+          <label style="font-size:11px"><input type="checkbox" id="stAuto"> 自动轮播 8 项</label>
+          <button id="stYawL">⟲ 转身</button>
+          <button id="stYawR">⟳ 转身</button>
+          <button id="stResetCam">复位视角</button>
+          <span class="st-info" id="stInfo"></span>
+        </div>
+      </div>
+      <div class="studio-side">
+        <div style="padding:10px 12px 0;font-size:11.5px;color:var(--ink-2)">选择动作（点击即从头循环）</div>
+        <div class="studio-poses" id="stPoses"></div>
+        <div class="studio-detail" id="stDetail"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script id="sim-core">
+(function(global){
+'use strict';
+
+const CFG = { cols:44, rows:28, cell:28, currency:'na', ticksPerDay:24, tickHours:1 };
+const DOW = ['周日','周一','周二','周三','周四','周五','周六'];
+const ROADS_Y = [3,8,13,18,23];
+const ROADS_X = [4,10,15,25,31,37];
+const PLAZA = {x:17,y:11,w:7,h:6};
+const BRIDGES = [{x:19,y:3,w:3,h:2},{x:19,y:23,w:3,h:2}];
+
+const ACTION_IDS = {
+  rehearsal:'排练', scooter:'踩滑板车', set_mic:'试麦克风', arrange_costume:'整理戏服',
+  stage_perform:'舞台演出', perform_continue:'舞台演出中', curtain:'谢幕',
+  invited_perform:'受邀演出', busk:'随机地点卖唱', busk_continue:'随机地点卖唱中',
+  pack_up:'收摊', forage:'采风', pasture_sing:'对生物唱歌', bow:'拜台',
+  buy_prop:'修理匠处淘道具', repair_prop:'请机械师修道具', buy_costume:'杂货铺买戏服',
+  mend_costume:'清洗／缝补戏服', drink:'喝酒', eat:'一日三餐', insomnia:'失眠',
+  injured:'受伤', beg_supplies:'索物资', sleep:'睡眠', idle_hum:'待机练歌／默词',
+  stroll_hum:'公共空间散步／哼歌'
+};
+// 表现层精简动作集（对应档案第六节动作设计表 5 项）；结算层 action.id 不变
+const VISUAL_POSES = {
+  sing:{label:'唱歌',ids:['rehearsal','set_mic','arrange_costume','stage_perform','perform_continue',
+    'curtain','invited_perform','busk','busk_continue','pack_up','pasture_sing','bow','idle_hum']},
+  move:{label:'移动',ids:['scooter','forage','stroll_hum']},
+  eat:{label:'吃饭',ids:['eat']},
+  sleep:{label:'睡眠',ids:['sleep']},
+  drink:{label:'喝酒',ids:['drink']},
+  insomnia:{label:'失眠',ids:['insomnia']},
+  hurt:{label:'受伤／虚弱',ids:['injured']},
+  interact:{label:'与他人交互',ids:['buy_prop','repair_prop','buy_costume','mend_costume','beg_supplies']}
+};
+const POSE_OF = {};
+Object.keys(VISUAL_POSES).forEach(k => VISUAL_POSES[k].ids.forEach(id => { POSE_OF[id] = k; }));
+function poseOf(id){ return POSE_OF[id] || 'sing'; }
+
+// 与档案第六节动作设计表「消耗步数」列一致；1 步 = 1 小时，24 步/天
+const ACTION_STEPS = {
+  rehearsal:7, scooter:0, set_mic:1, arrange_costume:1, stage_perform:3,
+  perform_continue:1, curtain:1, invited_perform:3, busk:3, busk_continue:1,
+  pack_up:0, forage:1, pasture_sing:1, bow:1, buy_prop:1, repair_prop:1,
+  buy_costume:1, mend_costume:1, drink:1, eat:1, insomnia:0, injured:0,
+  beg_supplies:1, sleep:9, idle_hum:1, stroll_hum:1
+};
+const ACTION_STEPS_NOTE = {
+  sleep:'无演出日 9 步／演出日 10 步（跨日：当日 23 步 + 次日 0~8 步，次日 9 步为早餐）',
+  rehearsal:'7 步/天（10–12、14–17 步，13:00 午餐；首步日结）',
+  eat:'每餐 1 步，9:00 早餐／13:00 午餐／18:00 晚餐，共 3 步/天；地点随日程在出租屋／失味食堂／剧场后台间切换',
+  invited_perform:'3 步演出 + 准备 3 步 + 谢幕 1 步'
+};
+
+// 特殊技能「对生物唱歌」生效范围（与档案第四节一致）
+const BIO_SCOPE = {
+  steps:1, maxPerDay:1, cooldownDays:3, minHealth:40, growthDays:1,
+  range:'同一地块／同一建筑内近距离面对面吟唱，不可隔墙、不可远程、不可跨地块群发；一步只作用于一个目标群',
+  allowedTargets:{pasture_flock:'牧场羊群',dough:'失味食堂（应诗前）准备区发酵面团',potted_plants:'杂货铺盆栽／农作物',green_belt:'公共绿地植被'},
+  blockedTargets:{human:'人（不催人生长）',self:'他本人',metal:'金属／零件／电子件',stone:'石材／建筑',prop:'演出道具与麦克风',dead_seed:'无生命或失效种子',dry_food:'干粮与已烹熟／已加工食物',carcass:'已死亡个体'},
+  effect:'只把目标已有的生长进度 +1 天，不凭空新增个体或物资；连续两天使用第二天效果减半'
+};
+
+// 卖唱地点池：触发时随机抽定，整场 3 步不换点；仅 kind=intersection（道路交叉点）会被执法者驱赶
+const BUSK_SPOTS = [
+  {id:'plaza',label:'喷泉广场',target:'plaza',kind:'ok'},
+  {id:'park',label:'公共绿地',target:'park',kind:'ok'},
+  {id:'tavern',label:'酒馆门口',target:'tavern',kind:'ok'},
+  {id:'canteen',label:'失味食堂门口',target:'canteen',kind:'ok'},
+  {id:'grocery',label:'杂货铺门口',target:'grocery',kind:'ok'},
+  {id:'intersection',label:'路口（道路交叉点）',target:'intersection',kind:'intersection'}
+];
+function pickBuskSpot(w){
+  const M=mapOf(w),spots=w.buskSpots||BUSK_SPOTS;
+  const rate=clamp(w.params.risk.buskIntersectionRate,0,1);
+  const atX=w.rng()<rate;
+  const pool=spots.filter(s=>atX?s.kind==='intersection':s.kind==='ok');
+  const s=pool[Math.floor(w.rng()*pool.length)]||spots[0]||BUSK_SPOTS[0];
+  let coord=null,label=s.label;
+  if(atX){
+    const x=M.roads_x[Math.floor(w.rng()*M.roads_x.length)],y=M.roads_y[Math.floor(w.rng()*M.roads_y.length)];
+    coord={x,y}; label='路口 ('+x+','+y+')';
+  }
+  return {id:s.id,label,target:s.target,coord,kind:s.kind};
+}
+
+// 角色可调参数（导出 / 导入以本对象为准）
+const PARAMS = {
+  time:{ticksPerDay:24,hoursPerTick:1,sleepStepsNormal:9,sleepStepsShow:10},
+  initial:{coin:5,health:100,mood:65,durability:100,costume:100,food:0},
+  economy:{rehearsalIncome:1.5,stageIncome:5,foodUnitCost:1,mealsPerDay:3,foodPerMealNormal:2,foodPerMealDiet:1,rent:2,buskThreshold:3,
+           pastureFee:2,inviteBase:2,invitePerAudience:0.3,drinkCost:1.5,repairCost:1,
+           mendCost:0.5,newCostumeMin:2,newCostumeMax:4,propCostMin:1,propCostMax:3},
+  health:{rehearse:-3,stage:-8,foragePerStep:2,forageMaxStepsPerDay:4,forageHealthCap:90,dailyDecay:-3,bioSing:-4,
+          drink:-2,sleep:5,hunger:-8,insomnia:-10},
+  mood:{idlePerStep:1,idleMaxStepsPerDay:5,stage:10,busk:3,buskDisperse:-5,bioSing:2,bioBeneficiary:3,drink:15,audienceBase:15,dailyDecay:-3},
+  wear:{rehearseDurability:-5,stageDurability:-20,rehearseCostume:-2,stageCostume:-6,repairGain:40,mendGain:30,propBuyGain:15},
+  quality:{costumeThreshold:40,costumePenalty:0.2,durabilityThreshold:30,durabilityPenalty:0.4,
+           durabilityAccident:0.15,injuredPenalty:0.3,insomniaPenalty:0.2},
+  risk:{insomniaNormal:0.10,insomniaShow:0.40,insomniaAfterShow:0.50,insomniaDrinkBonus:0.10,
+        bowMissingAccident:0.20,insomniaAccident:0.20,accidentCap:0.60,
+        injuryLowThreshold:30,injuryLowFactor:0.20,injuryDirect:20,accidentInjuryHealth:60,
+        buskIntersectionRate:0.17}
+};
+const PARAM_LABELS = {
+  'initial.coin':'初始存款','initial.health':'初始健康','initial.mood':'初始心情','initial.durability':'初始道具耐久','initial.costume':'初始服装状态',
+  'economy.rehearsalIncome':'排练日收入','economy.stageIncome':'周六演出收入','economy.foodUnitCost':'单位食物价格','economy.rent':'周租','economy.buskThreshold':'卖唱触发存款阈值',
+  'economy.mealsPerDay':'每日餐数','economy.foodPerMealNormal':'无演出日每顿份量','economy.foodPerMealDiet':'节食日每顿份量',
+  'economy.pastureFee':'牧场唱歌收费','economy.inviteBase':'受邀基础费','economy.invitePerAudience':'受邀每人加费','economy.drinkCost':'喝酒花费','economy.repairCost':'机械师维修费',
+  'economy.mendCost':'清洗缝补费','economy.newCostumeMin':'新戏服最低价','economy.newCostumeMax':'新戏服最高价',
+  'health.foragePerStep':'采风每步健康','health.forageMaxStepsPerDay':'采风每日上限步数','health.forageHealthCap':'采风回血健康上限','health.dailyDecay':'健康每日自然回落','health.bioSing':'对生物唱歌健康消耗','health.rehearse':'排练健康','health.stage':'演出健康','health.sleep':'正常睡眠回复','health.hunger':'饥饿次日扣健康','health.insomnia':'失眠扣健康',
+  'mood.idlePerStep':'待机每步心情','mood.idleMaxStepsPerDay':'待机每日上限步数','mood.stage':'演出心情','mood.bioSing':'唱歌心情','mood.buskDisperse':'被执法者驱赶心情','mood.drink':'喝酒心情','mood.dailyDecay':'心情每日自然回落',
+  'wear.rehearseDurability':'排练耐久损耗','wear.stageDurability':'演出耐久损耗','wear.rehearseCostume':'排练服装损耗','wear.stageCostume':'演出服装损耗','wear.repairGain':'维修耐久回复','wear.mendGain':'缝补服装回复',
+  'quality.costumeThreshold':'服装扣分阈值','quality.costumePenalty':'服装扣分','quality.durabilityThreshold':'耐久扣分阈值','quality.durabilityPenalty':'耐久扣分','quality.durabilityAccident':'耐久事故增量',
+  'risk.insomniaNormal':'普通日失眠率','risk.insomniaShow':'演出日失眠率','risk.insomniaAfterShow':'演出次日失眠率','risk.insomniaDrinkBonus':'喝酒失眠增量','risk.accidentCap':'事故率上限','risk.accidentInjuryHealth':'事故必伤健康线','risk.buskIntersectionRate':'卖唱抽中路口概率'
+};
+function clone(o){return JSON.parse(JSON.stringify(o))}
+function flattenParams(p){
+  const out={};
+  Object.keys(p).forEach(g=>Object.keys(p[g]).forEach(k=>{out[g+'.'+k]=p[g][k]}));
+  return out;
+}
+function setParamPath(p,path,val){
+  const [g,k]=path.split('.');
+  if(!p[g]||!(k in p[g])) return false;
+  p[g][k]=typeof p[g][k]==='number'?Number(val):val;
+  return true;
+}
+
+const BUILDING_DEFS = {
+  plaza:{label:'喷泉广场',w:7,h:6},
+  home_actor:{label:'出租屋',w:2,h:2}, house:{label:'居民住宅',w:2,h:2},
+  warehouse:{label:'公共仓库',w:3,h:3}, rehearsal:{label:'排练厅',w:4,h:3},
+  theater:{label:'小剧场',w:5,h:4}, tavern:{label:'酒馆',w:4,h:3},
+  grocery:{label:'杂货铺',w:3,h:3}, canteen:{label:'失味食堂',w:4,h:3},
+  pasture:{label:'牧场',w:6,h:4}, workshop:{label:'机械维修厂',w:3,h:3},
+  tinkerer:{label:'发明摊',w:3,h:2}, police:{label:'警察局',w:3,h:3},
+  church:{label:'教堂',w:3,h:3}, park:{label:'公共绿地',w:4,h:3}
+};
+
+function makeInitialBuildings(M){
+  M=M||defaultMap();
+  const list=[];
+  const add=(id,type,x,y,extra)=>{
+    const d=BUILDING_DEFS[type];
+    list.push(Object.assign({id,type,x,y,w:d.w,h:d.h,label:d.label,hp:100,in_build:0,mode:'day',owner:null,fixed:false},extra||{}));
+  };
+  add('plaza','plaza',M.plaza.x,M.plaza.y,{label:'喷泉广场',w:M.plaza.w,h:M.plaza.h,fixed:true});
+  const homes=[[1,0],[6,0],[12,0],[16,0],[1,4],[6,4],[12,4],[16,4],[1,9],[6,9],[12,9]];
+  homes.forEach((p,i)=>add(i===0?'home_actor':'house_'+(i+1),i===0?'home_actor':'house',p[0],p[1]));
+  add('warehouse','warehouse',16,19);
+  add('rehearsal','rehearsal',26,4);
+  add('theater','theater',38,4);
+  add('canteen','canteen',26,9,{owner:'yishiqian'});
+  add('tavern','tavern',32,9,{owner:'Lyon'});
+  add('grocery','grocery',38,9,{owner:'mio',mode:'day/night'});
+  add('pasture','pasture',38,19,{owner:'herder_placeholder'});
+  add('workshop','workshop',32,19,{owner:'mechanic'});
+  add('tinkerer','tinkerer',26,19,{owner:'wanqiaoling'});
+  add('police','police',26,24,{owner:'edmund'});
+  add('church','church',32,24,{owner:'Lyon'});
+  add('park','park',38,24);
+  return list;
+}
+// 给任意合规地图自动摆放角色所需建筑：按分区偏移贪心找第一个合法位置
+const ROLE_OWNERS={canteen:'yishiqian',tavern:'Lyon',grocery:'mio',pasture:'herder_placeholder',
+  workshop:'mechanic',tinkerer:'wanqiaoling',police:'edmund',church:'Lyon'};
+function autoBuildingsForMap(M){
+  M=M||defaultMap();
+  const list=[Object.assign({id:'plaza',type:'plaza',x:M.plaza.x,y:M.plaza.y,w:M.plaza.w,h:M.plaza.h,
+    label:'喷泉广场',hp:100,in_build:0,mode:'day',owner:null,fixed:true})];
+  const spec=ROLE_BUILDING_IDS.filter(id=>id!=='plaza').map(id=>({id,type:BUILDING_DEFS[id]?id:'home_actor'}));
+  for(let i=0;i<8;i++) spec.push({id:'house_'+(i+2),type:'house'});
+  spec.forEach((s,i)=>{
+    const d=BUILDING_DEFS[s.type],startY=(i*5)%Math.max(1,M.rows-6);
+    let placed=false;
+    for(let yy=0;yy<M.rows&&!placed;yy++){
+      const y=(startY+yy)%M.rows;
+      for(let x=0;x<M.cols&&!placed;x++){
+        const b={id:s.id,type:s.type,x,y,w:d.w,h:d.h,label:d.label,hp:100,in_build:0,
+          mode:(s.id==='grocery'?'day/night':'day'),owner:ROLE_OWNERS[s.id]||null,fixed:false};
+        if(canPlace(b,x,y,list,M).ok){list.push(b);placed=true}
+      }
+    }
+    if(!placed) throw new Error('地图无法容纳必需建筑 '+s.id);
+  });
+  return list;
+}
+
+function inRect(x,y,r){return x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h}
+// 地图契约：角色包可移植的最小地图描述，所有地图相关判定只依赖此对象
+function defaultMap(){
+  return {schema:'rolemap/1.0',cols:CFG.cols,rows:CFG.rows,cell:CFG.cell,
+    roads_x:ROADS_X.slice(),roads_y:ROADS_Y.slice(),
+    river:{x:19,w:3},bridges:BRIDGES.map(b=>Object.assign({},b)),
+    plaza:Object.assign({},PLAZA),entrance:'south',origin:'top-left',
+    note:'格坐标原点左上；门固定朝南；河上仅桥可通行；道路交叉点由 roads_x × roads_y 生成'};
+}
+function mapOf(w){return (w&&w.map)||defaultMap()}
+function isRiver(x,M){return x>=M.river.x&&x<M.river.x+M.river.w}
+function isBlocked(x,y,M){
+  M=M||defaultMap();
+  if(x<0||y<0||x>=M.cols||y>=M.rows) return true;
+  if(inRect(x,y,M.plaza)||M.bridges.some(b=>inRect(x,y,b))) return true;
+  if(isRiver(x,M)) return true;
+  if(M.roads_y.includes(y)||M.roads_x.includes(x)) return true;
+  return false;
+}
+function entranceOf(b){return {x:b.x+Math.floor(b.w/2), y:b.y+b.h}}
+function canPlace(b,x,y,buildings,M){
+  M=M||defaultMap();
+  if(x<0||y<0||x+b.w>M.cols||y+b.h>M.rows) return {ok:false,reason:'超出地图边界'};
+  for(let dx=0;dx<b.w;dx++) for(let dy=0;dy<b.h;dy++){
+    if(isBlocked(x+dx,y+dy,M)) return {ok:false,reason:'建筑不得压道路、河流或广场'};
+  }
+  const ex=x+Math.floor(b.w/2), ey=y+b.h;
+  if(ex<0||ey<0||ex>=M.cols||ey>=M.rows) return {ok:false,reason:'南向门口超出边界'};
+  for(const o of buildings){
+    if(o.id===b.id) continue;
+    if(x<o.x+o.w&&x+b.w>o.x&&y<o.y+o.h&&y+b.h>o.y) return {ok:false,reason:'与其他建筑重叠'};
+    if(ex>=o.x&&ex<o.x+o.w&&ey>=o.y&&ey<o.y+o.h) return {ok:false,reason:'门口被其他建筑挡住'};
+    const oe=entranceOf(o);
+    if(oe.x>=x&&oe.x<x+b.w&&oe.y>=y&&oe.y<y+b.h) return {ok:false,reason:'会挡住其他建筑的南向门口'};
+  }
+  return {ok:true,reason:''};
+}
+function validateLayout(buildings,M){
+  for(const b of buildings){
+    if(b.fixed) continue;
+    const r=canPlace(b,b.x,b.y,buildings,M);
+    if(!r.ok) return {ok:false,id:b.id,reason:r.reason};
+  }
+  return {ok:true};
+}
+// 角色运行所需建筑 id（动作目标与卖唱地点都指向它们）
+const ROLE_BUILDING_IDS=['plaza','home_actor','rehearsal','theater','canteen','tavern','grocery',
+  'park','pasture','workshop','tinkerer','police','church','warehouse'];
+
+function rngFactory(seed){
+  let s=(seed>>>0)||1;
+  return function(){s=(Math.imul(1664525,s)+1013904223)>>>0;return s/4294967296};
+}
+
+function createWorld(opts){
+  opts=opts||{};
+  const map=opts.map?clone(opts.map):defaultMap();
+  const buildings=opts.buildings?clone(opts.buildings):makeInitialBuildings(map);
+  const layout=validateLayout(buildings,map);
+  if(!layout.ok) throw new Error('初始布局非法: '+layout.id+' '+layout.reason);
+  const w={
+    day:1, hour:0, tickCount:0, seed:opts.seed||42, rng:rngFactory(opts.seed||42),
+    params:clone(PARAMS), map, buskSpots:clone(BUSK_SPOTS),
+    buildings,
+    orders:[], logs:[], played:false,
+    depot:{water:100,air:100,house:buildings.length,metal:50,wood:100,plastic:30,stone:100,na:200,food:30,ingredient:10,parts:12,electronics:6,power:50},
+    depotNaStart:200, lastExchange:'—',
+    actor:{
+      id:'actor',role:'音乐剧演员',coin:PARAMS.initial.coin,food:PARAMS.initial.food,
+      health:PARAMS.initial.health,mood:PARAMS.initial.mood,
+      durability:PARAMS.initial.durability,costume:PARAMS.initial.costume,
+      injured:0,insomnia:false,bowed:false,drankTonight:false,buskDone:false,
+      buskSpot:null,buskDisperseThisWeek:false,buskDisperseCount:0,
+      pastureCount:0,inviteCount:0,forageCount:0,forageStepsToday:0,forageLeft:0,begged:false,buskActive:false,
+      bioSingDay:-99,bioLastDays:{},recentTargets:{}, idleMoodToday:0, lastDayProcessed:0, mealsToday:0,
+      asset:{scooter:4,oldTrunk:1}, pos:snapToRoad(entranceOf(buildings.find(b=>b.id==='home_actor')),buildings,map),
+      roadPos:snapToRoad(entranceOf(buildings.find(b=>b.id==='home_actor')),buildings,map),
+      sprite:{type:'dot',action_id:'idle_hum',anchor:{x:0.5,y:1},src:null,frames:null,fps:0}
+    },
+    invites:[], pendingInvite:null, invitedDay:0, invitedAudience:0,
+    ledger:{rehearsal:0,stage:0,extra:0,food:0,rent:0,optional:0,startCoin:5},
+    hooks:[{id:'lyon_force_death',day:30,hour:0,condition:'Lyon.hp > 0',action:'force_death',enabled:false}],
+    registry:{actor:'active',herder_placeholder:'event_source_only',Lyon:null,thief:null}
+  };
+  log(w,'系统','0.1 世界初始化：' + buildings.length + ' 栋建筑（30 块建设用地口径），角色点占位，统一接口就绪','hi');
+  log(w,'钩子','已注册 Lyon 第 30 天强制死亡空钩子（enabled=false，仅记录不执行）');
+  return w;
+}
+
+function dow(w){return w.day%7}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function r1(v){return Math.round(v*10)/10}
+function qualityCoef(a,w){
+  const qp=(w&&w.params&&w.params.quality)||PARAMS.quality;
+  let q=1.0;
+  if(a.costume<qp.costumeThreshold) q-=qp.costumePenalty;
+  if(a.durability<qp.durabilityThreshold) q-=qp.durabilityPenalty;
+  if(a.injured>0) q-=qp.injuredPenalty;
+  if(a.insomnia) q-=qp.insomniaPenalty;
+  return r1(Math.max(0.1,q));
+}
+function accidentChance(w){
+  const a=w.actor,qp=w.params.quality,rp=w.params.risk;
+  let p=0;
+  if(a.durability<qp.durabilityThreshold) p+=qp.durabilityAccident;
+  if(dow(w)===6 && !a.bowed) p+=rp.bowMissingAccident;
+  if(a.insomnia) p+=rp.insomniaAccident;
+  return Math.min(rp.accidentCap,p);
+}
+function log(w,type,text,cls){
+  w.logs.push({day:w.day,hour:w.hour,type,text,cls:cls||''});
+  if(w.logs.length>300) w.logs.shift();
+}
+function exchange(w,res,n,fromActor){
+  if(res==='na'){
+    if(fromActor){ w.actor.coin=r1(w.actor.coin-n); w.depot.na=r1(w.depot.na+n); }
+    else { w.actor.coin=r1(w.actor.coin+n); w.depot.na=r1(w.depot.na-n); }
+  }else if(res==='food'){
+    if(fromActor){ w.actor.food=r1(w.actor.food-n); w.depot.food=r1(w.depot.food+n); }
+    else { w.actor.food=r1(w.actor.food+n); w.depot.food=r1(w.depot.food-n); }
+  }
+  w.lastExchange=(fromActor?'actor -> depot: ':'depot -> actor: ')+res+' '+Math.abs(n);
+}
+function addCoin(w,n,bucket){
+  w.actor.coin=r1(w.actor.coin+n);
+  w.depot.na=r1(w.depot.na-n);
+  if(bucket) w.ledger[bucket]=r1(w.ledger[bucket]+n);
+  w.lastExchange=(n>=0?'depot -> actor: ':'actor -> depot: ')+'na '+r1(Math.abs(n));
+}
+function spend(w,n,bucket){
+  if(w.actor.coin<n) return false;
+  addCoin(w,-n,bucket);
+  return true;
+}
+function checkInjury(w,reason){
+  const a=w.actor;
+  if(a.injured>0) return;
+  const rp=w.params.risk;
+  let p=0;
+  if(a.health<=rp.injuryDirect) p=1;
+  else if(a.health<rp.injuryLowThreshold) p=(rp.injuryLowThreshold-a.health)/rp.injuryLowThreshold*rp.injuryLowFactor;
+  if(reason==='accident') p=Math.max(p,accidentChance(w));
+  if(reason==='accident' && a.health<rp.accidentInjuryHealth) p=1;
+  if(w.rng()<p){
+    a.injured=1+Math.floor(w.rng()*3);
+    log(w,'受伤',(reason==='accident'?'演出事故':'健康过低')+'触发受伤，持续 '+a.injured+' 天；禁用排练／演出／卖唱／对生物唱歌','bad');
+  }
+}
+function rollInsomnia(w){
+  const a=w.actor, d=dow(w), rp=w.params.risk, hp=w.params.health;
+  let p=(d===5||d===6)?rp.insomniaShow:(d===0?rp.insomniaAfterShow:rp.insomniaNormal);
+  if(a.drankTonight) p+=rp.insomniaDrinkBonus;
+  a.insomnia=w.rng()<p;
+  if(a.insomnia){
+    a.health=clamp(a.health+hp.insomnia,0,100);
+    log(w,'失眠','夜里脑子自动开演：健康 '+hp.insomnia+'，次日演出质量系数 −'+w.params.quality.insomniaPenalty,'bad');
+  }
+  a.drankTonight=false;
+}
+
+// 三餐地点随当日所在场所决定，不强制回家；只改地点，份量与扣费不变
+const MEAL_VENUES={home:'出租屋',canteen:'失味食堂',backstage:'剧场后台'};
+function mealVenue(w,h){
+  const d=dow(w),showDay=(d===6||w.invitedDay===w.day),rehearsalDay=(d>=2&&d<=5);
+  if(h===9) return {target:'home_actor',venue:MEAL_VENUES.home};
+  if(h===13) return (rehearsalDay||showDay)
+    ? {target:'theater',venue:MEAL_VENUES.backstage}
+    : {target:'canteen',venue:MEAL_VENUES.canteen};
+  if(h===18) return showDay
+    ? {target:'theater',venue:MEAL_VENUES.backstage}
+    : {target:'home_actor',venue:MEAL_VENUES.home};
+  return {target:'home_actor',venue:MEAL_VENUES.home};
+}
+function decide(w){
+  const a=w.actor,h=w.hour,d=dow(w),p=w.params;
+  const act=(id,target,extra)=>Object.assign({id,label:ACTION_IDS[id],target:target||'home_actor',steps:ACTION_STEPS[id]||1},extra||{});
+  const showDay=(d===6||w.invitedDay===w.day);
+  const isSleepH = showDay ? (h>=23||h<9) : (h>=0&&h<9);
+  if(isSleepH) return act('sleep','home_actor');
+  if(h===9||h===13||h===18){
+    const meal=h===9?'早餐':(h===13?'午餐':'晚餐');
+    const v=mealVenue(w,h);
+    return act('eat',v.target,{meal,meal_index:h===9?1:(h===13?2:3),venue:v.venue});
+  }
+  // 空白步一律在公共空间：先采风，采满上限后改为散步／哼歌；受邀日不执行采风（原定日程取消）
+  const outdoor=(h>=19)?'plaza':((Math.floor((w.day*24+h)/3)%2===0)?'park':'plaza');
+  const blank=()=>((w.invitedDay!==w.day && a.forageStepsToday<p.health.forageMaxStepsPerDay)?act('forage',outdoor):act('stroll_hum',outdoor));
+  if(showDay){
+    if(h>=16&&h<18) return act(h===16?'set_mic':'arrange_costume','theater');
+    if(h===19) return act(w.invitedDay===w.day?'invited_perform':'stage_perform','theater');
+    if(h>=20&&h<22) return act('perform_continue','theater');
+    if(h===22) return act('curtain','theater');
+    return blank();
+  }
+  if(d>=2&&d<=5 && h>=10&&h<18) return act('rehearsal','rehearsal');
+  if(d===0){
+    if(a.buskDisperseThisWeek && h>=14 && h<17) return blank();
+    if(a.buskActive || (a.coin<p.economy.buskThreshold && !a.buskDone && h===14)){
+      if(h===14 && !a.buskSpot){
+        a.buskSpot=pickBuskSpot(w);
+        log(w,'卖唱地点','本周随机抽定：'+a.buskSpot.label+(a.buskSpot.kind==='intersection'?'（占道，执法者会来）':'（可正常卖唱）'),a.buskSpot.kind==='intersection'?'bad':'');
+      }
+      const s=a.buskSpot||{label:'喷泉广场',target:'plaza',coord:null};
+      return act(h===14?'busk':'busk_continue',s.target,{busk_spot:s.label,coord:s.coord});
+    }
+  }
+  if(d===5 && h===17 && !a.bowed) return act('bow','theater');
+  return blank();
+}
+
+function targetCell(w,target,coord){
+  if(coord) return {x:coord.x,y:coord.y};
+  const b=w.buildings.find(x=>x.id===target||x.type===target);
+  if(!b) return {x:2,y:1};
+  return {x:b.x+Math.floor(b.w/2),y:b.y+b.h};
+}
+// 角色只能沿道路／桥／广场移动：可通行格判定（建筑内不可穿、河上只走桥）
+function isWalkable(x,y,buildings,M){
+  M=M||defaultMap();
+  if(x<0||y<0||x>=M.cols||y>=M.rows) return false;
+  if(isRiver(x,M)&&!M.bridges.some(b=>inRect(x,y,b))) return false;
+  if((buildings||[]).some(b=>b.id!=='plaza'&&inRect(x,y,b))) return false;
+  if(inRect(x,y,M.plaza)) return true;
+  return M.roads_y.includes(y)||M.roads_x.includes(x);
+}
+function snapToRoad(cell,buildings,M){
+  M=M||defaultMap();
+  if(isWalkable(cell.x,cell.y,buildings,M)) return {x:cell.x,y:cell.y};
+  let best=null,bd=Infinity;
+  for(let x=0;x<M.cols;x++) for(let y=0;y<M.rows;y++){
+    if(!isWalkable(x,y,buildings,M)) continue;
+    const d=Math.abs(x-cell.x)+Math.abs(y-cell.y);
+    if(d<bd){bd=d;best={x,y}}
+  }
+  return best||{x:2,y:1};
+}
+// 四邻域 BFS 最短路径 → 压缩为拐点；相邻拐点只变一个坐标，故绝无斜穿
+function roadRoute(from,to,buildings,M){
+  M=M||defaultMap();
+  const s=snapToRoad(from,buildings,M),t=snapToRoad(to,buildings,M);
+  if(s.x===t.x&&s.y===t.y) return {start:s,end:t,points:[s],segments:0,length:0};
+  const key=(x,y)=>y*M.cols+x, prev=new Map(), q=[s];
+  prev.set(key(s.x,s.y),null);
+  const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+  let head=0,found=false;
+  while(head<q.length){
+    const c=q[head++];
+    if(c.x===t.x&&c.y===t.y){found=true;break}
+    for(const d of dirs){
+      const nx=c.x+d[0],ny=c.y+d[1],k=key(nx,ny);
+      if(prev.has(k)||!isWalkable(nx,ny,buildings,M)) continue;
+      prev.set(k,c);q.push({x:nx,y:ny});
+    }
+  }
+  if(!found) return {start:s,end:t,points:[s],segments:0,length:0,unreachable:true};
+  const path=[];let c=t;
+  while(c){path.push(c);c=prev.get(key(c.x,c.y))}
+  path.reverse();
+  const pts=[path[0]];
+  for(let i=1;i<path.length-1;i++){
+    const a=path[i-1],b=path[i],d=path[i+1];
+    if((b.x-a.x)!==(d.x-b.x)||(b.y-a.y)!==(d.y-b.y)) pts.push(b);
+  }
+  if(path.length>1) pts.push(path[path.length-1]);
+  return {start:s,end:t,points:pts,segments:pts.length-1,length:path.length-1};
+}
+
+function settleAction(w,action,manual){
+  const a=w.actor,d=dow(w),h=w.hour,delta={},ev=[];
+  const P=w.params,ec=P.economy,hp=P.health,mp=P.mood,wp=P.wear,qp=P.quality;
+  const tag=(k,v)=>{delta[k]=r1(delta[k]||0+v)};
+  const capped=['health','mood','durability','costume'];
+  const inc=(k,v)=>{a[k]=capped.includes(k)?r1(clamp(a[k]+v,0,100)):r1(a[k]+v);tag(k,v)};
+  const dec=(k,v)=>{a[k]=capped.includes(k)?r1(clamp(a[k]-v,0,100)):r1(Math.max(0,a[k]-v));tag(k,-v)};
+
+  switch(action.id){
+    case 'sleep':
+      if(!manual && h===(d===6||w.invitedDay===w.day?23:0)){
+        inc('health',hp.sleep);
+        ev.push('正常睡眠 +'+hp.sleep+' 健康');
+      }
+      break;
+    case 'eat':{
+      a.mealsToday=(a.mealsToday||0)+1;
+      const diet=(d===5||d===6||w.invitedDay===w.day);
+      const qty=diet?ec.foodPerMealDiet:ec.foodPerMealNormal, cost=r1(qty*ec.foodUnitCost);
+      const meal=action.meal||'进食',venue=action.venue||'出租屋';
+      if(spend(w,cost,'food')){
+        exchange(w,'food',qty,false);
+        inc('food',qty); dec('food',qty);
+        ev.push(meal+'（'+venue+'）'+qty+' 单位食物（−'+cost+' na，仓库 food −'+qty+'）'+(diet?'；备演／受邀三餐节食':'；一日三餐'));
+      }else{
+        a.yesterdayNoFood=true;
+        ev.push('余额不足，'+meal+'（'+venue+'）未吃到（当日任一餐未吃到，次日 '+hp.hunger+' 健康）');
+      }
+      break;
+    }
+    case 'forage':{
+      if(a.forageStepsToday<hp.forageMaxStepsPerDay){
+        a.forageStepsToday++; a.forageCount++;
+        if(a.health<hp.forageHealthCap){
+          inc('health',hp.foragePerStep);
+          ev.push('外出采风第 '+a.forageStepsToday+'/'+hp.forageMaxStepsPerDay+' 步：健康 +'+hp.foragePerStep+'（无日程默认外出，不留在出租屋）');
+        }else{
+          ev.push('外出采风第 '+a.forageStepsToday+'/'+hp.forageMaxStepsPerDay+' 步：健康已达 '+hp.forageHealthCap+'，只散心不回血');
+        }
+      }
+      break;
+    }
+    case 'stroll_hum':
+      // 表现层动作：填满 24 步中的空白步，0 数值，保证角色在公共空间可见
+      break;
+    case 'rehearsal':
+      if(h!==10) break;
+      addCoin(w,ec.rehearsalIncome,'rehearsal'); tag('coin',ec.rehearsalIncome);
+      dec('health',-hp.rehearse); dec('durability',-wp.rehearseDurability); dec('costume',-wp.rehearseCostume);
+      ev.push('排练收入 +'+ec.rehearsalIncome+' na；健康 '+hp.rehearse+'、耐久 '+wp.rehearseDurability+'、服装 '+wp.rehearseCostume);
+      break;
+    case 'stage_perform':{
+      const coef=qualityCoef(a,w),audience=10+Math.floor(w.rng()*11);
+      addCoin(w,ec.stageIncome,'stage'); tag('coin',ec.stageIncome);
+      inc('mood',mp.stage); dec('health',-hp.stage); dec('durability',-wp.stageDurability); dec('costume',-wp.stageCostume);
+      w.depot.air=r1(Math.max(0,w.depot.air-audience*0.4));
+      ev.push('周六固定演出：+'+ec.stageIncome+' na；'+audience+' 人心情 +'+(mp.audienceBase*coef).toFixed(1)+'（系数 '+coef+'）；健康 '+hp.stage+'、耐久 '+wp.stageDurability+'、服装 '+wp.stageCostume);
+      const p=accidentChance(w);
+      if(p>0) ev.push('事故率 '+Math.round(p*100)+'%');
+      checkInjury(w,'accident');
+      break;
+    }
+    case 'invited_perform':{
+      const coef=qualityCoef(a,w),audience=5+Math.floor(w.rng()*11),fee=r1(ec.inviteBase+ec.invitePerAudience*audience);
+      addCoin(w,fee,'extra'); tag('coin',fee);
+      inc('mood',mp.stage); dec('health',-hp.stage); dec('durability',-wp.stageDurability); dec('costume',-wp.stageCostume);
+      ev.push('受邀演出（取消当日原日程）：'+audience+' 人，邀约费 '+fee+' na；系数 '+coef);
+      checkInjury(w,'accident');
+      break;
+    }
+    case 'busk':{
+      const spot=a.buskSpot||{kind:'ok',label:'喷泉广场'};
+      if(spot.kind==='intersection'){
+        a.buskDone=true; a.buskActive=false; a.buskDisperseThisWeek=true; a.buskDisperseCount++;
+        inc('mood',mp.buskDisperse);
+        ev.push('在 '+spot.label+' 卖唱被执法者（警察局）驱赶：首步中断，收入 0 na、无路人心情结算；心情 '+mp.buskDisperse+'；当步并入「收摊」（0 步），剩余 2 步改为公共空间散步／哼歌，本周不再补唱');
+        log(w,'驱赶','警察局执法者到场：'+spot.label+' 属占道，本场卖唱作废','bad');
+        break;
+      }
+      const coef=qualityCoef(a,w);
+      const low=(a.costume<qp.costumeThreshold||a.durability<qp.durabilityThreshold||a.insomnia||a.injured>0);
+      const n=low?3:(3+Math.floor(w.rng()*6));
+      const avg=low?20:Math.floor(w.rng()*101);
+      const income=r1(n*(0.4+avg/100));
+      addCoin(w,income,'extra'); tag('coin',income);
+      inc('mood',mp.busk);
+      a.buskDone=true; a.buskActive=true;
+      ev.push('周日卖唱 @ '+spot.label+'（14:00–17:00，3 步）：'+n+' 人被吸引，平均财富 '+avg+'，收入 '+income+' na；路人心情 +5');
+      break;
+    }
+    case 'idle_hum':
+      if(a.idleMoodToday<mp.idleMaxStepsPerDay){inc('mood',mp.idlePerStep);a.idleMoodToday++;ev.push('待机练歌／默词：心情 +'+mp.idlePerStep+'（今日上限 +'+mp.idleMaxStepsPerDay+'）')}
+      break;
+    case 'bow':
+      a.bowed=true; ev.push('周五拜台完成：周六演出未拜台事故惩罚解除');
+      break;
+    default:
+      break;
+  }
+  return {delta,events:ev};
+}
+
+function tick(w){
+  const a=w.actor;
+  w.tickCount++;
+  if(w.tickCount===1) w.ledger.startCoin=a.coin;
+  if(w.lastDayProcessed!==w.day){
+    w.lastDayProcessed=w.day;
+    a.idleMoodToday=0; a.forageStepsToday=0; a.begged=false; a.mealsToday=0; a.buskActive=false;
+    if(w.day%7===1) a.pastureCount=0;
+    if(w.day%7===0){a.buskDone=false;a.buskDisperseThisWeek=false;a.buskSpot=null;}
+    if(a.injured>0){a.injured--; if(a.injured===0) log(w,'恢复','受伤结束，可恢复排练与演出','hi');}
+    if(a.yesterdayNoFood){decHealthDirect(w,w.params.health.hunger);a.yesterdayNoFood=false;}
+  }
+  // 每日 0:00 状态量自然回落（健康、心情各 −3，避免长期顶在满值）
+  if(!manualFlag(w) && w.hour===0){
+    a.health=clamp(a.health+w.params.health.dailyDecay,0,100);
+    a.mood=clamp(a.mood+w.params.mood.dailyDecay,0,100);
+    log(w,'自然回落','每日消耗：健康 '+w.params.health.dailyDecay+'、心情 '+w.params.mood.dailyDecay);
+  }
+  const action=decide(w);
+  const {delta,events}=settleAction(w,action,false);
+  // 夜间事件：入睡前判失眠、日末判受伤、周末判房租
+  const d=dow(w),h=w.hour;
+  if(!manualFlag(w) && h===0 && d!==6 && w.invitedDay!==w.day) rollInsomnia(w);
+  if(h===17) a.buskActive=false;
+  if(h===9 && d===0 && spend(w,w.params.economy.rent,'rent')) events.push('周租结算 −'+w.params.economy.rent+' na（周账口径）');
+  if(!manualFlag(w) && h===23){
+    if(d===6||w.invitedDay===w.day) rollInsomnia(w);
+    checkInjury(w,'health');
+    for(const hk of w.hooks){
+      if(hk.enabled && w.day===hk.day && w.hour===hk.hour) log(w,'钩子',hk.id+' 触发：'+hk.action);
+    }
+  }
+  const order=makeOrder(w,action,delta,events);
+  w.orders.push(order);
+  if(w.orders.length>400) w.orders.shift();
+  for(const e of events) log(w,action.label,e);
+  // 推进时钟
+  w.hour++;
+  if(w.hour>=24){w.hour=0;w.day++;}
+  return order;
+}
+function manualFlag(){return false}
+function decHealthDirect(w,n){
+  w.actor.health=clamp(w.actor.health-n,0,100);
+  log(w,'饥饿','当日任一餐未吃到：次日健康 '+w.params.health.hunger,'bad');
+}
+function makeOrder(w,action,delta,events){
+  const a=w.actor,p=w.params;
+  const showDay=(dow(w)===6||w.invitedDay===w.day);
+  const totalSteps=action.id==='sleep'?(showDay?p.time.sleepStepsShow:p.time.sleepStepsNormal):(ACTION_STEPS[action.id]||1);
+  const stepIndex=w.orders.filter(o=>o.time&&o.time.day===w.day&&o.action.id===action.id).length+1;
+  const actField={id:action.id,label:action.label,target:action.target};
+  if(action.meal) actField.meal=action.meal;
+  if(action.venue) actField.venue=action.venue;
+  if(action.busk_spot) actField.busk_spot=action.busk_spot;
+  // 门口格为逻辑目标；实际移动沿道路/桥/广场的四邻域直角折线，不斜穿
+  const destCell=targetCell(w,action.target,action.coord);
+  const route=roadRoute(a.roadPos||a.pos||destCell,destCell,w.buildings,w.map);
+  a.roadPos=route.end; a.pos=route.end;
+  const order={
+    identity:{id:a.id,role:a.role},
+    state:{coin:a.coin,food:a.food,health:a.health,mood:r1(a.mood),durability:a.durability,costume:a.costume,injured:a.injured,insomnia:a.insomnia,quality:qualityCoef(a,w)},
+    input:{tick:w.tickCount,day:w.day,hour:w.hour},
+    action:actField,
+    output:{delta,events},
+    time:{day:w.day,hour:w.hour,duration:1,action_steps:totalSteps,step_index:stepIndex,
+          step_note:ACTION_STEPS_NOTE[action.id]||null,ticksPerDay:CFG.ticksPerDay,unit:'tick(1h)'},
+    limits:{steps:totalSteps,
+            maxPerDay:action.id==='forage'?p.health.forageMaxStepsPerDay:(action.id==='pasture_sing'?BIO_SCOPE.maxPerDay:(action.id==='idle_hum'?p.mood.idleMaxStepsPerDay:null)),
+            requires:action.id==='rehearsal'?'健康>0且未受伤':(action.id==='pasture_sing'?'健康≥'+BIO_SCOPE.minHealth+'、未受伤未失眠、目标在生效范围内':null),
+            bio_scope:action.id==='pasture_sing'?{range:BIO_SCOPE.range,allowed:BIO_SCOPE.allowedTargets,blocked:BIO_SCOPE.blockedTargets}:null},
+    presentation:{sprite:Object.assign({},a.sprite,{action_id:poseOf(action.id)}),
+      pose:poseOf(action.id),pose_label:VISUAL_POSES[poseOf(action.id)].label,cell:destCell,
+      road_cell:route.end,route:route.points,
+      route_meta:{mode:'road_only',adjacency:'4-neighbor',diagonal:false,segments:route.segments,length:route.length,
+                  walkable:['road','bridge','plaza']}}
+  };
+  return order;
+}
+function manualAction(w,id,payload){
+  const a=w.actor,d=dow(w),ev=[],delta={},P=w.params,ec=P.economy,hp=P.health,mp=P.mood,wp=P.wear;
+  const logAndOrder=(label,events,d,target)=>{
+    const order=makeOrder(w,{id,label,target:target||manualTarget(id)},d,events);
+    order.input.manual=true;
+    w.orders.push(order);
+    events.forEach(e=>log(w,label,e));
+    return {ok:true,delta:d,events,order};
+  };
+  const canPerform=()=>a.injured===0&&!a.insomnia;
+  switch(id){
+    case 'invited_perform':{
+      const audience=payload&&payload.audience||(5+Math.floor(w.rng()*11));
+      if(a.inviteCount>=2||d===6||!canPerform()) return {ok:false,reason:'每周最多 2 次、避开周六，且需未受伤未失眠'};
+      w.invitedDay=w.day; a.inviteCount++;
+      const fee=r1(ec.inviteBase+ec.invitePerAudience*audience);
+      addCoin(w,fee,'extra'); delta.coin=fee;
+      a.mood=r1(Math.min(100,a.mood+mp.stage)); a.health=clamp(a.health+hp.stage,0,100);
+      a.durability=clamp(a.durability+wp.stageDurability,0,100); a.costume=clamp(a.costume+wp.stageCostume,0,100);
+      delta.mood=mp.stage;delta.health=hp.stage;delta.durability=wp.stageDurability;delta.costume=wp.stageCostume;
+      ev.push('接受付费邀请：'+audience+' 人到场，邀约费 '+fee+' na；当日排练／采风／唱歌／卖唱全部取消，只保留吃饭与睡眠');
+      return logAndOrder('受邀演出',ev,delta);
+    }
+    case 'pasture_sing':{
+      const target=(payload&&payload.target)||'pasture_flock';
+      if(!BIO_SCOPE.allowedTargets[target])
+        return {ok:false,reason:'超出生效范围：'+target+' 不属于可催生活体（'+Object.values(BIO_SCOPE.allowedTargets).join('／')+'）；人、无机物、失效种子、已加工食物与本人一律不生效'};
+      const paid=(target==='pasture_flock');
+      const last=a.bioLastDays[target]||-99;
+      const bioToday=Object.values(a.bioLastDays).filter(x=>x===w.day).length;
+      if(!canPerform()||a.health<BIO_SCOPE.minHealth||bioToday>=BIO_SCOPE.maxPerDay||!pastureAllowed(w)||w.day-last<=BIO_SCOPE.cooldownDays||(paid&&a.pastureCount>=2))
+        return {ok:false,reason:'需健康≥'+BIO_SCOPE.minHealth+'、未受伤未失眠、每天≤'+BIO_SCOPE.maxPerDay+'次（牧场每周≤2次）、同一目标'+BIO_SCOPE.cooldownDays+'天内≤1次且避开排练／演出／受邀日'};
+      a.bioLastDays[target]=w.day; a.recentTargets[target]=w.day;
+      if(paid) a.pastureCount++;
+      const fee=paid?ec.pastureFee:0;
+      if(paid){addCoin(w,fee,'extra'); delta.coin=fee; w.depot.food=r1(w.depot.food+1);}
+      const half=(w.day-a.bioSingDay===1);
+      a.bioSingDay=w.day;
+      const g=BIO_SCOPE.growthDays*(half?0.5:1);
+      const m=mp.bioSing*(half?0.5:1);
+      a.health=clamp(a.health+hp.bioSing,0,100); a.mood=r1(Math.min(100,a.mood+m));
+      delta.health=hp.bioSing;delta.mood=m;
+      ev.push('对生物唱歌（1 步）：目标 '+BIO_SCOPE.allowedTargets[target]+' 生长进度 +'+g+' 天'+(half?'（连续第二天效果减半）':'')+
+        '；演员心情 +'+m+'、健康 '+hp.bioSing+(paid?'；herder_placeholder 付费 '+fee+' na':'；协作加成，不强制收费')+
+        '；范围：'+BIO_SCOPE.range);
+      return logAndOrder('对生物唱歌',ev,delta,target==='pasture_flock'?'pasture':(target==='dough'?'canteen':(target==='green_belt'?'park':'grocery')));
+    }
+    case 'forage':{
+      if(a.forageStepsToday>=hp.forageMaxStepsPerDay) return {ok:false,reason:'采风每天上限 '+hp.forageMaxStepsPerDay+' 步（已达上限）'};
+      a.forageStepsToday++; a.forageCount++;
+      incDelta(a,delta,'health',hp.foragePerStep);
+      ev.push('采风 1 步（今日第 '+a.forageStepsToday+'/'+hp.forageMaxStepsPerDay+' 步）：健康 +'+hp.foragePerStep+'；不消耗物资');
+      return logAndOrder('采风',ev,delta,'park');
+    }
+    case 'bow':
+      if(d!==5) return {ok:false,reason:'拜台安排在演出前一天（周五）'};
+      a.bowed=true; ev.push('周五拜台完成，周六事故率取消 +'+P.risk.bowMissingAccident+' 惩罚');
+      return logAndOrder('拜台',ev,delta);
+    case 'drink':{
+      if(!spend(w,ec.drinkCost,'optional')) return {ok:false,reason:'存款不足 '+ec.drinkCost+' na'};
+      delta.coin=-ec.drinkCost;
+      a.mood=r1(Math.min(100,a.mood+mp.drink)); a.health=clamp(a.health+hp.drink,0,100); a.drankTonight=true;
+      delta.mood=mp.drink;delta.health=hp.drink;
+      ev.push('酒吧喝酒：心情 +'+mp.drink+'、健康 '+hp.drink+'、当晚失眠概率 +'+P.risk.insomniaDrinkBonus);
+      return logAndOrder('喝酒',ev,delta);
+    }
+    case 'repair_prop':{
+      if(!spend(w,ec.repairCost,'optional')) return {ok:false,reason:'存款不足 '+ec.repairCost+' na'};
+      delta.coin=-ec.repairCost; const before=a.durability;a.durability=clamp(a.durability+wp.repairGain,0,100); delta.durability=wp.repairGain;
+      ev.push('机械师维修演出道具：耐久 '+before+' -> '+a.durability+'（'+ec.repairCost+' na）');
+      return logAndOrder('请机械师修道具',ev,delta);
+    }
+    case 'buy_costume':{
+      const price=ec.newCostumeMin+Math.floor(w.rng()*(ec.newCostumeMax-ec.newCostumeMin+1));
+      if(!spend(w,price,'optional')) return {ok:false,reason:'存款不足 '+price+' na'};
+      delta.coin=-price; const beforeC=a.costume; a.costume=100; delta.costume=100-beforeC;
+      ev.push('杂货铺（米欧）买新戏服 '+price+' na：服装状态 '+beforeC+' -> 100');
+      return logAndOrder('杂货铺买戏服',ev,delta);
+    }
+    case 'mend_costume':{
+      if(!spend(w,ec.mendCost,'optional')) return {ok:false,reason:'存款不足 '+ec.mendCost+' na'};
+      delta.coin=-ec.mendCost; const before=a.costume;a.costume=clamp(a.costume+wp.mendGain,0,100); delta.costume=wp.mendGain;
+      ev.push('自行清洗／缝补：服装状态 '+before+' -> '+a.costume+'（'+ec.mendCost+' na）');
+      return logAndOrder('清洗／缝补戏服',ev,delta);
+    }
+    case 'buy_prop':{
+      const price=ec.propCostMin+Math.floor(w.rng()*(ec.propCostMax-ec.propCostMin+1));
+      if(!spend(w,price,'optional')) return {ok:false,reason:'存款不足 '+price+' na'};
+      delta.coin=-price; a.durability=clamp(a.durability+wp.propBuyGain,0,100); delta.durability=wp.propBuyGain;
+      ev.push('修理匠（万巧玲）旧物摊淘道具 '+price+' na：道具耐久 +'+wp.propBuyGain);
+      return logAndOrder('修理匠处淘道具',ev,delta);
+    }
+    case 'beg_supplies':{
+      if(a.injured===0||a.coin>0||a.begged) return {ok:false,reason:'仅受伤且存款为 0 时可向社区索物资'};
+      a.begged=true;
+      exchange(w,'food',2,false); a.food=r1(a.food+2); delta.food=2;
+      ev.push('向公共仓库索要 2 单位食物：社区接住了他');
+      return logAndOrder('索物资',ev,delta);
+    }
+  }
+  return {ok:false,reason:'未知动作'};
+}
+function incDelta(a,delta,k,v){
+  a[k]=r1(clamp(a[k]+v,0,100)); delta[k]=r1((delta[k]||0)+v);
+}
+function audienceStub(){return 0}
+function pastureAllowed(w){
+  const a=w.actor;
+  if(dow(w)>=2&&dow(w)<=5&&w.hour>=10&&w.hour<18) return false;
+  if(dow(w)===6&&w.hour>=16) return false;
+  if(w.invitedDay===w.day) return false;
+  return true;
+}
+function manualTarget(id){
+  const map={invited_perform:'theater',pasture_sing:'pasture',forage:'park',bow:'theater',
+    drink:'tavern',repair_prop:'workshop',buy_costume:'grocery',mend_costume:'home_actor',
+    buy_prop:'tinkerer',beg_supplies:'warehouse'};
+  return map[id]||'home_actor';
+}
+function exportParams(w){
+  const M=mapOf(w);
+  return {
+    schema:'roleparams/1.0', role:'音乐剧演员', portable:true,
+    // 自带来源地图契约：换地图时用于兼容检查或整图重建
+    source_map:Object.assign(clone(M),{building_ids:w.buildings.map(b=>b.id)}),
+    requires:{
+      schema:'rolemap-requires/1.0',
+      buildings:['home_actor','plaza','park','theater','rehearsal','canteen'],
+      optional_buildings:['tavern','grocery','pasture','workshop','tinkerer','warehouse','church','police'],
+      entrance:'south',
+      roads:'至少 1 条横路(roads_y) + 1 条纵路(roads_x)；路口 = roads_x × roads_y',
+      bridge:'河流处至少 1 座桥，否则东西岸不连通',
+      movement:'road_only / 4-neighbor',
+      note:'目标地图满足以上条件即可挂载；建筑绝对坐标可变，动作按建筑 id 寻址，坐标由目标地图 roads 重新生成'
+    },
+    time_schema:{ticksPerDay:CFG.ticksPerDay,hoursPerTick:CFG.tickHours,
+                 sleepStepsNormal:w.params.time.sleepStepsNormal,sleepStepsShow:w.params.time.sleepStepsShow},
+    meal_schema:{mealsPerDay:w.params.economy.mealsPerDay,
+      slots:[
+        {hour:9,name:'早餐',target:'home_actor',venue:'出租屋'},
+        {hour:13,name:'午餐',target:'theater|canteen',venue:'周二~周五排练日、周六及受邀日：剧场后台；周日／周一：失味食堂'},
+        {hour:18,name:'晚餐',target:'theater|home_actor',venue:'周六及受邀日：剧场后台；其余：出租屋'}
+      ],
+      venue_rule:'吃饭不强制回家：排练日午餐、演出／受邀日午餐与晚餐在剧场后台就地吃；剧场后台用餐仅改地点，份量、扣费、步数与饥饿判定均不变',
+      foodPerMealNormal:w.params.economy.foodPerMealNormal,foodPerMealDiet:w.params.economy.foodPerMealDiet,
+      dailyNormal:w.params.economy.mealsPerDay*w.params.economy.foodPerMealNormal,
+      dailyDiet:w.params.economy.mealsPerDay*w.params.economy.foodPerMealDiet,
+      note:'一日三餐，每餐 1 步；每顿份量视作固定单位，无演出日 2 单位/顿共 6 单位/天，节食日 1 单位/顿共 3 单位/天；任一餐未吃到则次日健康 −8；地点随日程在出租屋／失味食堂／剧场后台间切换'},
+    params:clone(w.params), action_steps:clone(ACTION_STEPS),
+    action_steps_note:clone(ACTION_STEPS_NOTE), bio_scope:clone(BIO_SCOPE),
+    busk_spots:clone(w.buskSpots||BUSK_SPOTS),
+    busk_rule:{pickAt:'周日 14:00 首步',fixedForSteps:3,maxPerWeek:1,
+      intersection:'抽中道路交叉点必被警察局执法者驱赶：收入 0、心情 −5、当步并入收摊(0 步)、剩余步改公共空间散步／哼歌、本周不再补唱',
+      nonIntersection:'按 收入 = 人数×(0.4+平均财富/100) 正常结算 3 步'},
+    action_table_rows:8, action_table_poses:Object.keys(VISUAL_POSES).map(k=>({id:k,label:VISUAL_POSES[k].label,settlement_ids:VISUAL_POSES[k].ids})),
+    internal_placeholder_ids:['perform_continue','busk_continue'],
+    movement:{mode:'road_only',adjacency:'4-neighbor',diagonal:false,
+      map_schema:'rolemap/1.0',roads_ref:'运行时取目标世界 map.roads_x / roads_y，路口 coord 由目标地图生成',
+      walkable:['road','bridge','plaza'],blocked:['river_without_bridge','building_interior'],
+      note:'presentation.cell 为南向门口逻辑格，实际移动取 presentation.route 的道路拐点折线，逐段只变一个坐标'},
+    sprite:clone(w.actor.sprite)
+  };
+}
+function applyParams(w,data){
+  const d=data&&data.params?data:data;
+  if(!d||typeof d!=='object') return {ok:false,reason:'参数文件格式不正确'};
+  if(d.params&&typeof d.params==='object'){
+    Object.keys(d.params).forEach(g=>{
+      if(!w.params[g]) return;
+      Object.keys(d.params[g]).forEach(k=>{
+        if(k in w.params[g] && typeof w.params[g][k]==='number'){
+          const v=Number(d.params[g][k]);
+          if(Number.isFinite(v)) w.params[g][k]=v;
+        }
+      });
+    });
+  }else{
+    Object.keys(d).forEach(path=>{
+      const v=Number(d[path]);
+      if(Number.isFinite(v)&&v>=0) setParamPath(w.params,path,v);
+    });
+  }
+  if(d.action_steps) Object.keys(d.action_steps).forEach(k=>{if(k in ACTION_STEPS) ACTION_STEPS[k]=Number(d.action_steps[k])||0});
+  if(d.bio_scope){
+    ['steps','maxPerDay','cooldownDays','minHealth','growthDays'].forEach(k=>{if(k in d.bio_scope) BIO_SCOPE[k]=Number(d.bio_scope[k])});
+    if(d.bio_scope.range) BIO_SCOPE.range=d.bio_scope.range;
+    if(d.bio_scope.allowedTargets) BIO_SCOPE.allowedTargets=clone(d.bio_scope.allowedTargets);
+    if(d.bio_scope.blockedTargets) BIO_SCOPE.blockedTargets=clone(d.bio_scope.blockedTargets);
+    if(d.bio_scope.effect) BIO_SCOPE.effect=d.bio_scope.effect;
+  }
+  if(Array.isArray(d.busk_spots)&&d.busk_spots.length&&
+     d.busk_spots.every(s=>s&&s.id&&s.label&&s.target&&(s.kind==='ok'||s.kind==='intersection'))){
+    w.buskSpots=clone(d.busk_spots);   // 世界级，互不污染
+  }
+  if(d.sprite&&w.actor.sprite) Object.assign(w.actor.sprite,d.sprite);
+  return {ok:true};
+}
+// 目标地图是否满足角色包的最低运行条件
+function checkMapCompat(w,pack){
+  const M=mapOf(w),req=(pack&&pack.requires)||{},issues=[],warnings=[];
+  if(M.entrance!=='south') issues.push('门方向 '+M.entrance+' ≠ south');
+  if(!Array.isArray(M.roads_x)||!M.roads_x.length||!Array.isArray(M.roads_y)||!M.roads_y.length)
+    issues.push('缺少横/纵道路线');
+  if(!M.bridges||!M.bridges.length) warnings.push('无桥：跨河路径可能不可达');
+  if(!M.plaza) issues.push('缺少广场（卖唱地点与公共空间）');
+  const have=new Set(w.buildings.map(b=>b.id));
+  const missing=(Array.isArray(req.buildings)?req.buildings:ROLE_BUILDING_IDS).filter(id=>!have.has(id));
+  if(missing.length) issues.push('缺少必需建筑: '+missing.join(','));
+  const optMissing=(req.optional_buildings||[]).filter(id=>!have.has(id));
+  if(optMissing.length) warnings.push('可选建筑缺失（对应手动动作／卖唱地点将自动裁剪）: '+optMissing.join(','));
+  const lay=validateLayout(w.buildings,M);
+  if(!lay.ok) issues.push('布局非法: '+lay.id+' '+lay.reason);
+  // 必需建筑门口须能吸附到道路格且道路网可达
+  const M2=mapOf(w);
+  for(const b of w.buildings){
+    if(b.fixed) continue;
+    const snap=snapToRoad(entranceOf(b),w.buildings,M2);
+    if(!isWalkable(snap.x,snap.y,w.buildings,M2)) issues.push('建筑 '+b.id+' 门口无可通行道路格');
+  }
+  const src=pack&&pack.source_map;
+  const key=m=>JSON.stringify([m.cols,m.rows,m.roads_x,m.roads_y,m.river,m.bridges,m.plaza]);
+  const same_map=!!src&&key(M)===key(src);
+  return {ok:issues.length===0,issues,warnings,missing,same_map,
+    map_schema:M.schema||'rolemap/1.0',cols:M.cols,rows:M.rows,buildings:w.buildings.length};
+}
+// 把角色包挂到（可能完全不同的）目标世界：先校验，再适配地点池与坐标
+function mountRolePack(w,pack,opts){
+  opts=opts||{};
+  if(!pack||pack.schema!=='roleparams/1.0') return {ok:false,reason:'不是 roleparams/1.0 角色参数包'};
+  let mode='mount',compat=checkMapCompat(w,pack);
+  if(!compat.ok&&opts.rebuildMap&&pack.source_map){
+    const M=clone(pack.source_map);delete M.building_ids;
+    w.map=M;
+    if(!opts.keepBuildings) w.buildings=autoBuildingsForMap(M);
+    w.actor.roadPos=snapToRoad(entranceOf(w.buildings.find(b=>b.id==='home_actor')||w.buildings[0]),w.buildings,M);
+    w.actor.pos=clone(w.actor.roadPos);
+    mode='rebuild';compat=checkMapCompat(w,pack);
+  }
+  if(!compat.ok) return {ok:false,reason:'目标地图不兼容：'+compat.issues.join('；'),compat};
+  const r=applyParams(w,pack);
+  // 地点池按目标地图裁剪：target 必须存在，路口永远保留（coord 由目标 roads 生成）
+  const spots=(w.buskSpots||[]).filter(s=>s.kind==='intersection'||w.buildings.some(b=>b.id===s.target||b.type===s.target));
+  // 至少保留一个可正常卖唱的地点；目标地图没有对应建筑时回落到广场
+  if(!spots.some(s=>s.kind==='ok')){
+    const pl=w.buildings.find(b=>b.id==='plaza');
+    spots.unshift({id:'plaza',label:pl?pl.label:'喷泉广场',target:'plaza',kind:'ok'});
+  }
+  w.buskSpots=spots;
+  return {ok:true,mode,compat,applied:r,map:mapOf(w).schema,
+    spots_kept:w.buskSpots.length,spots_dropped:(pack.busk_spots||[]).length-w.buskSpots.length};
+}
+// 示例「其他地图」：尺寸、道路、桥、广场、建筑布局全不同，用于验证可移植性
+function makeAltMap(){
+  return {schema:'rolemap/1.0',cols:40,rows:24,cell:CFG.cell,
+    roads_x:[3,9,14,21,28,34],roads_y:[2,7,12,17,22],
+    river:{x:17,w:3},bridges:[{x:17,y:2,w:3,h:2},{x:17,y:22,w:3,h:2}],
+    plaza:{x:15,y:10,w:6,h:5},entrance:'south',origin:'top-left',
+    note:'示例地图 B：40×24、6 纵 5 横、河在 x=17..19、广场 (15,10)'};
+}
+const Sim={CFG,DOW,ACTION_IDS,ACTION_STEPS,ACTION_STEPS_NOTE,BIO_SCOPE,BUSK_SPOTS,PARAMS,PARAM_LABELS,BUILDING_DEFS,
+  PLAZA,BRIDGES,ROADS_X,ROADS_Y,clone,flattenParams,setParamPath,exportParams,applyParams,pickBuskSpot,
+  inRect,isBlocked,entranceOf,canPlace,validateLayout,makeInitialBuildings,
+  createWorld,tick,decide,mealVenue,MEAL_VENUES,settleAction,manualAction,
+  qualityCoef,accidentChance,targetCell,log,exchange,
+  isWalkable,snapToRoad,roadRoute,
+  defaultMap,mapOf,autoBuildingsForMap,ROLE_BUILDING_IDS,makeAltMap,checkMapCompat,mountRolePack,VISUAL_POSES,poseOf};
+global.Sim=Sim;
+if(typeof module!=='undefined'&&module.exports) module.exports=Sim;
+})(typeof window!=='undefined'?window:globalThis);
+</script>
+
+<script id="view2d">
+(function(){
+'use strict';
+const TAU=Math.PI*2;
+const clamp=(v,a,b)=>v<a?a:(v>b?b:v);
+const CELL=28, CW=1232, CH=784;
+
+// ---------- 2D 色板与工具（星露谷式暖色低饱和高可读） ----------
+function shade(hex,k){
+  const m=/^#([0-9a-f]{6})$/i.exec(hex||'#cccccc');
+  if(!m) return hex;
+  const n=parseInt(m[1],16);
+  const r=clamp(Math.round(((n>>16)&255)*k),0,255);
+  const g=clamp(Math.round(((n>>8)&255)*k),0,255);
+  const b=clamp(Math.round((n&255)*k),0,255);
+  return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);
+}
+function rgba(hex,a){
+  const m=/^#([0-9a-f]{6})$/i.exec(hex||'#000000');
+  if(!m) return hex;
+  const n=parseInt(m[1],16);
+  return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';
+}
+function hash(x,y,s){let n=Math.imul(x+37,374761393)+Math.imul(y+17,668265263)+Math.imul(s||1,1442695041);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296}
+
+// ---------- 2D 正交俯视相机（固定正北朝上，仅缩放与平移；yaw 仅用于预览室转向） ----------
+let facingShift=0;
+const cam={zoom:1,ox:0,oy:0,lift:0.72};
+Object.defineProperty(cam,'yaw',{get(){return facingShift},set(v){facingShift=v}});
+let cv=null,cx2=null,world=null,lastOrder=null,previewPose=null,previewUntil=0;
+let routeAnim=null,camDrag=null,buildDrag=null,hoverBuild=null;
+let lastFrame=0,elapsed=0,follow=false;
+let snap=1; // 像素栅格：预览室放大时对齐 2px，体现像素卡通感
+
+function S(){return CELL*cam.zoom}
+function proj(x,y,z){const s=S();return {x:cam.ox+x*s,y:cam.oy+(y-(z||0)*cam.lift)*s,d:y+(z||0)*0.02}}
+function unproj(sx,sy){const s=S();return {x:(sx-cam.ox)/s,z:(sy-cam.oy)/s}}
+function fitView(){
+  if(!world) return;
+  const M=world.map,s=S();
+  cam.zoom=clamp(Math.min((CW-20)/(M.cols*CELL),(CH-20)/(M.rows*CELL)),0.55,2.2);
+  cam.ox=(CW-M.cols*s)/2;cam.oy=(CH-M.rows*s)/2;
+}
+function resetView(){follow=false;cam.lift=0.72;fitView();updateViewInfo()}
+function focusActor(on){follow=!!on;if(follow){cam.zoom=2.4;cam.lift=0.78}else fitView();updateViewInfo()}
+function rotateView(dy){cam.ox+=dy*90;updateViewInfo()}       // 2D 版：横向平移镜头
+function tiltView(dy){cam.lift=clamp(cam.lift+dy,0.38,1.05);updateViewInfo()} // 2D 版：立面高度系数
+function zoomView(k){cam.zoom=clamp(cam.zoom*k,0.55,2.6);updateViewInfo()}
+
+// ---------- 独立动作预览室（脱离社区时间步） ----------
+const STUDIO_POSES=['sing','move','eat','sleep','drink','insomnia','hurt','interact'];
+const STUDIO_FACING={sing:0.10,move:-0.45,eat:0.15,sleep:0,drink:0.10,
+  insomnia:0.25,hurt:0.05,interact:-0.35};
+const studio={pose:'sing',playing:true,speed:1,phase:0,auto:false,lastT:0,uiTick:0,onFrame:null,onPose:null};
+let studioOn=false,studioCv=null,studioCtx=null,savedCv=null,savedCtx=null,savedCam=null,studioDrag=null,studioBound=false;
+let studioZoom=1;
+
+// ---------- 2D 绘制基元 ----------
+function q(v){return snap>1?Math.round(v/snap)*snap:v}
+function box(x,y,w,h,fill,stroke,lw){
+  const X=q(x),Y=q(y),W=q(x+w)-X,H=q(y+h)-Y;
+  if(fill){cx2.fillStyle=fill;cx2.fillRect(X,Y,W,H)}
+  if(stroke){cx2.strokeStyle=stroke;cx2.lineWidth=lw||1.5;cx2.strokeRect(X+0.5,Y+0.5,W-1,H-1)}
+}
+function rbox(x,y,w,h,r,fill,stroke,lw){
+  const X=q(x),Y=q(y),W=q(x+w)-X,H=q(y+h)-Y,rr=Math.min(r,W/2,H/2);
+  cx2.beginPath();
+  if(cx2.roundRect) cx2.roundRect(X,Y,W,H,rr);
+  else cx2.rect(X,Y,W,H);
+  if(fill){cx2.fillStyle=fill;cx2.fill()}
+  if(stroke){cx2.strokeStyle=stroke;cx2.lineWidth=lw||1.5;cx2.stroke()}
+}
+function poly(pts,fill,stroke,lw){
+  cx2.beginPath();
+  pts.forEach((p,i)=>{const X=q(p.x),Y=q(p.y);i?cx2.lineTo(X,Y):cx2.moveTo(X,Y)});
+  cx2.closePath();
+  if(fill){cx2.fillStyle=fill;cx2.fill()}
+  if(stroke){cx2.strokeStyle=stroke;cx2.lineWidth=lw||1.5;cx2.stroke()}
+}
+function seg(a,b,width,color,edge){
+  cx2.lineCap='round';cx2.lineJoin='round';
+  if(edge){cx2.beginPath();cx2.moveTo(q(a.x),q(a.y));cx2.lineTo(q(b.x),q(b.y));cx2.strokeStyle=edge;cx2.lineWidth=width+2.6;cx2.stroke()}
+  cx2.beginPath();cx2.moveTo(q(a.x),q(a.y));cx2.lineTo(q(b.x),q(b.y));cx2.strokeStyle=color;cx2.lineWidth=width;cx2.stroke();
+}
+function ellipse(x,y,rx,ry,fill,stroke,lw){
+  cx2.beginPath();cx2.ellipse(q(x),q(y),Math.max(0.5,rx),Math.max(0.5,ry),0,0,TAU);
+  if(fill){cx2.fillStyle=fill;cx2.fill()}
+  if(stroke){cx2.strokeStyle=stroke;cx2.lineWidth=lw||1.2;cx2.stroke()}
+}
+
+// ---------- 星露谷式地面层 ----------
+const WCOL={grass:'#84c75c',grass2:'#7bc054',path:'#d9bc8c',pathEdge:'#b89669',water:'#4da9d8',
+  bridge:'#b78652',plaza:'#e9d6ae',outline:'#4f6b3e'};
+function drawGround(){
+  const M=world.map,s=S();
+  // 草地棋盘与像素质感
+  box(cam.ox,cam.oy,M.cols*s,M.rows*s,WCOL.grass);
+  for(let y=0;y<M.rows;y++) for(let x=0;x<M.cols;x++){
+    const p=proj(x,y,0),h=hash(x,y,3);
+    if((x+y)%2===0) box(p.x,p.y,s,s,'rgba(255,255,255,0.055)');
+    if(h>0.80){ // 小草簇
+      cx2.fillStyle='#5da640';
+      cx2.fillRect(q(p.x+s*0.28),q(p.y+s*0.62),Math.max(1,s*0.08),Math.max(2,s*0.20));
+      cx2.fillRect(q(p.x+s*0.40),q(p.y+s*0.50),Math.max(1,s*0.08),Math.max(2,s*0.30));
+      cx2.fillRect(q(p.x+s*0.54),q(p.y+s*0.64),Math.max(1,s*0.08),Math.max(2,s*0.18));
+    }else if(h>0.74&&h<=0.80){ // 野花
+      const fc=['#fff4c7','#f4a5bc','#ffffff','#f7d774'][Math.floor(hash(x,y,9)*4)];
+      ellipse(p.x+s*0.5,p.y+s*0.55,Math.max(1,s*0.10),Math.max(1,s*0.10),fc);
+      ellipse(p.x+s*0.5,p.y+s*0.55,Math.max(0.6,s*0.04),Math.max(0.6,s*0.04),'#e2a23c');
+    }else if(h<0.035){ // 小石子
+      ellipse(p.x+s*0.5,p.y+s*0.62,Math.max(1,s*0.12),Math.max(1,s*0.07),'#a8b59c');
+    }
+  }
+  // 河流与波纹
+  const rv=proj(M.river.x,0,0);
+  box(rv.x,cam.oy,M.river.w*s,M.rows*s,WCOL.water,'#3c8cb7',1.5);
+  const rv2=proj(M.river.x+0.25,0,0);
+  box(rv2.x,cam.oy,Math.max(2,M.river.w*s-0.5*s),M.rows*s,'rgba(135,210,238,.42)');
+  for(let y=1;y<M.rows;y+=2){
+    const wp=proj(M.river.x+0.35+hash(y,4,2)*(M.river.w-0.7),y,0);
+    cx2.fillStyle='rgba(235,250,255,.72)';
+    cx2.fillRect(q(wp.x),q(wp.y+s*0.45),Math.max(3,s*(0.28+hash(y,7,2)*0.25)),Math.max(2,s*0.09));
+  }
+  // 石板土路（十字网格）
+  M.roads_y.forEach(y=>{
+    const p=proj(0,y,0);
+    box(p.x,p.y,M.cols*s,s,WCOL.path,WCOL.pathEdge,1);
+    for(let x=0;x<M.cols;x++){
+      const h=hash(x,y,12);
+      cx2.fillStyle=h>0.5?'rgba(255,244,218,.42)':'rgba(155,120,80,.22)';
+      cx2.fillRect(q(p.x+x*s+s*0.12),q(p.y+s*0.18),Math.max(2,s*(0.20+h*0.35)),Math.max(1,s*0.14));
+    }
+  });
+  M.roads_x.forEach(x=>{
+    const p=proj(x,0,0);
+    box(p.x,p.y,s,M.rows*s,WCOL.path,WCOL.pathEdge,1);
+    for(let y=0;y<M.rows;y++){
+      const h=hash(x,y,15);
+      cx2.fillStyle=h>0.5?'rgba(255,244,218,.36)':'rgba(155,120,80,.20)';
+      cx2.fillRect(q(p.x+s*0.18),q(p.y+y*s+s*0.12),Math.max(1,s*0.14),Math.max(2,s*(0.20+h*0.35)));
+    }
+  });
+  // 木桥
+  M.bridges.forEach(b=>{
+    const p=proj(b.x,b.y,0.02);
+    box(p.x,p.y,b.w*s,b.h*s,WCOL.bridge,'#7d5733',1.6);
+    for(let i=0;i<b.w;i+=0.45){
+      const qx=proj(b.x+i,b.y,0.03);
+      cx2.fillStyle='rgba(105,68,38,.45)';
+      cx2.fillRect(q(qx.x),q(qx.y),Math.max(1,s*0.05),b.h*s);
+    }
+    for(let i=0;i<b.w;i+=0.9){
+      const qx=proj(b.x+i,b.y,0.04);
+      ellipse(qx.x+s*0.12,q(qx.y+s*0.12),Math.max(1,s*0.05),Math.max(1,s*0.05),'#5c4026');
+      ellipse(qx.x+s*0.12,q(qx.y+b.h*s-s*0.12),Math.max(1,s*0.05),Math.max(1,s*0.05),'#5c4026');
+    }
+  });
+  // 中央广场与喷泉
+  const pl=proj(M.plaza.x,M.plaza.y,0.02);
+  box(pl.x,pl.y,M.plaza.w*s,M.plaza.h*s,WCOL.plaza,'#c8ad80',1.6);
+  for(let yy=0;yy<M.plaza.h;yy+=0.7) for(let xx=0;xx<M.plaza.w;xx+=0.7){
+    if(hash(Math.round(xx*10),Math.round(yy*10),6)>0.6){
+      cx2.fillStyle='rgba(255,255,255,.25)';
+      cx2.fillRect(q(pl.x+xx*s),q(pl.y+yy*s),Math.max(1,s*0.12),Math.max(1,s*0.12));
+    }
+  }
+  const fx=M.plaza.x+M.plaza.w/2,fz=M.plaza.y+M.plaza.h/2,fp=proj(fx-0.75,fz-0.75,0.03);
+  rbox(fp.x,fp.y,1.5*s,1.5*s,Math.max(2,s*0.15),'#c9c2b0','#8c8472',1.6);
+  rbox(fp.x+0.22*s,fp.y+0.22*s,1.06*s,1.06*s,Math.max(2,s*0.1),'#6cc2e6','#3f92be',1.2);
+  ellipse(fp.x+0.75*s,fp.y+0.75*s,0.20*s,0.20*s,'#d6f2ff','#ffffff',1);
+  ellipse(fp.x+0.75*s,fp.y+0.28*s,0.08*s,0.08*s,'#eafaff');
+}
+
+// ---------- 装饰物（树、灌木，按 y 深度排序） ----------
+function drawTree(x,y,kind){
+  const p=proj(x,y,0),s=S(),lift=cam.lift;
+  const h=(kind==='tree'?1.5:0.55)*s*lift;
+  ellipse(p.x+0.5*s,p.y+0.55*s,0.38*s,0.18*s,'rgba(35,65,35,.20)');
+  if(kind==='tree'){
+    box(p.x+0.40*s,p.y-h*0.42,0.20*s,h*0.45,'#8b5e3c','#5c3d27',1.2);
+    ellipse(p.x+0.5*s,p.y-h*0.72,0.52*s,0.56*s,'#3f8f42','#2c6a31',1.5);
+    ellipse(p.x+0.34*s,p.y-h*0.92,0.26*s,0.24*s,'#59ad50');
+    ellipse(p.x+0.64*s,p.y-h*0.66,0.20*s,0.20*s,'#59ad50');
+    ellipse(p.x+0.40*s,p.y-h*0.62,0.07*s,0.07*s,'#f5d36a');
+    ellipse(p.x+0.66*s,p.y-h*0.98,0.06*s,0.06*s,'#f29bb0');
+  }else{
+    ellipse(p.x+0.5*s,p.y-h*0.25,0.34*s,0.30*s,'#4a9b46','#2e6b31',1.3);
+    ellipse(p.x+0.38*s,p.y-h*0.40,0.16*s,0.14*s,'#64b954');
+    ellipse(p.x+0.58*s,p.y-h*0.18,0.06*s,0.06*s,'#f7d972');
+  }
+}
+function buildDecor(){
+  const M=world.map,out=[];
+  const clear=(x,y)=>{
+    if(x<1||y<1||x>M.cols-2||y>M.rows-2) return false;
+    if(x>=M.river.x-1&&x<=M.river.x+M.river.w) return false;
+    if(Math.abs(y-M.roads_y[0])<1.4||Math.abs(y-M.roads_y[1])<1.4||Math.abs(x-M.roads_x[0])<1.4||Math.abs(x-M.roads_x[1])<1.4) return false;
+    if(x>=M.plaza.x-1&&x<=M.plaza.x+M.plaza.w+1&&y>=M.plaza.y-1&&y<=M.plaza.y+M.plaza.h+1) return false;
+    return !world.buildings.some(b=>x>=b.x-1&&x<=b.x+b.w+1&&y>=b.y-1&&y<=b.y+b.h+1);
+  };
+  for(let y=1;y<M.rows-1;y+=1) for(let x=1;x<M.cols-1;x+=1){
+    if(!clear(x,y)) continue;
+    const h=hash(x,y,21);
+    if(h>0.965) out.push({x:x+0.5,y:y+0.5,kind:'tree',d:y});
+    else if(h>0.925) out.push({x:x+0.5,y:y+0.5,kind:'bush',d:y});
+  }
+  return out;
+}
+
+// ---------- 星露谷式建筑（斜瓦顶 + 正面立面 + 南向门） ----------
+const BCOL={
+  home_actor:{wall:'#f4dfc0',roof:'#6f8fba',trim:'#8b5e3c'},
+  theater:{wall:'#f3d8e8',roof:'#a24b71',trim:'#7c405c'},
+  tavern:{wall:'#f0d4ab',roof:'#b96b3c',trim:'#805035'},
+  pasture:{wall:'#e9dbb4',roof:'#c8a35c',trim:'#9c7b45'},
+  grocery:{wall:'#f4ccc5',roof:'#c66b63',trim:'#8d4b45'},
+  warehouse:{wall:'#d8dee3',roof:'#7d8e9c',trim:'#566775'},
+  church:{wall:'#ece7d9',roof:'#586b9c',trim:'#42527c'},
+  police:{wall:'#d7e3f2',roof:'#4d6fa1',trim:'#3b5782'},
+  clinic:{wall:'#dff0e7',roof:'#5aa38b',trim:'#3d7866'},
+  canteen:{wall:'#f6e0b8',roof:'#cf9446',trim:'#966730'},
+  repair:{wall:'#e4dac7',roof:'#96836c',trim:'#6c5c49'},
+  mechanic:{wall:'#dbe4e8',roof:'#7a8f98',trim:'#54676f'},
+  school:{wall:'#e8e9cb',roof:'#7c9c59',trim:'#597540'},
+  park:{wall:'#d5eac4',roof:'#69a84f',trim:'#4d7e3c'},
+  house:{wall:'#f0dec4',roof:'#b5795a',trim:'#855442'},
+  default:{wall:'#e7e3d5',roof:'#9a9384',trim:'#6f695e'}
+};
+function drawBuilding(b){
+  const s=S(),lift=cam.lift;
+  const C=BCOL[b.type]||BCOL.default;
+  const p=proj(b.x,b.y,0),W=b.w*s,H=b.h*s;
+  const h=BH2(b.type)*s*lift;
+  const roofH=Math.min(H*0.54,Math.max(s*0.7,h*0.66));
+  const active=hoverBuild&&hoverBuild.id===b.id;
+  const outline=active?'#2f6fb0':'#4a3a2a';
+  // 地面投影
+  box(p.x+0.18*s,p.y+0.20*s,W,H,'rgba(40,60,35,.22)');
+  // 正面墙（占屋顶下方的立面）
+  const wallTop=p.y+H-roofH;
+  box(p.x,wallTop,W,roofH,C.wall,outline,1.8);
+  // 木纹 / 砖缝
+  for(let k=1;k<4;k++){
+    cx2.fillStyle='rgba(120,88,55,.12)';
+    cx2.fillRect(q(p.x+2),q(wallTop+roofH*k/4),Math.max(1,W-4),1);
+  }
+  // 斜瓦顶（梯形 + 屋脊 + 瓦片条纹）
+  const roofPts=[{x:p.x-0.12*s,y:wallTop+0.06*s},{x:p.x+0.14*s,y:wallTop-h*0.48},{x:p.x+W-0.14*s,y:wallTop-h*0.48},{x:p.x+W+0.12*s,y:wallTop+0.06*s}];
+  poly(roofPts,C.roof,outline,2);
+  // 屋顶高光与瓦线
+  poly([{x:p.x+0.14*s,y:wallTop-h*0.48},{x:p.x+W-0.14*s,y:wallTop-h*0.48},{x:p.x+W-0.14*s,y:wallTop-h*0.38},{x:p.x+0.14*s,y:wallTop-h*0.38}],rgba('#ffffff',0.16));
+  for(let i=1;i<5;i++){
+    const t=i/5;
+    const x1=p.x+(-0.12+0.26*t)*s, y1=wallTop+0.06*s;
+    const x2=p.x+(0.14+(b.w-0.28)*t)*s, y2=wallTop-h*0.48;
+    seg({x:x1,y:y1},{x:x2,y:y2},1,rgba('#2a1d16',0.22));
+  }
+  seg({x:p.x+0.14*s,y:wallTop-h*0.48},{x:p.x+W-0.14*s,y:wallTop-h*0.48},Math.max(1.5,s*0.08),C.trim);
+  // 南向门 + 门把手 + 门槛
+  const doorW=Math.min(0.62*s,W*0.30),doorH=Math.min(roofH*0.86,0.92*s*lift);
+  const dx=p.x+W/2-doorW/2,dy=wallTop+roofH-doorH;
+  box(dx,dy,doorW,doorH,'#8a5b3b',outline,1.6);
+  box(dx+doorW*0.16,dy+doorH*0.12,doorW*0.68,doorH*0.36,'#b47a4f','#6c452c',1);
+  ellipse(dx+doorW*0.78,dy+doorH*0.62,Math.max(1,s*0.045),Math.max(1,s*0.045),'#f6d37a');
+  box(dx-0.05*s,wallTop+roofH-0.06*s,doorW+0.10*s,0.09*s,'#b6a589');
+  // 窗（带十字窗格）
+  if(b.w>=2.4){
+    [-1,1].forEach(sign=>{
+      const wx=p.x+W/2+sign*(W*0.30)-0.19*s,wy=dy+doorH*0.12;
+      const ww=Math.min(0.38*s,W*0.17),wh=Math.min(roofH*0.42,0.38*s*lift);
+      box(wx,wy,ww,wh,'#bfe4f2',outline,1.2);
+      seg({x:wx+ww/2,y:wy},{x:wx+ww/2,y:wy+wh},1.2,C.trim);
+      seg({x:wx,y:wy+wh/2},{x:wx+ww,y:wy+wh/2},1.2,C.trim);
+      box(wx,wy+wh,ww+0.04*s,0.06*s,C.trim);
+    });
+  }
+  // 类型标识（星露谷建筑招牌感）
+  if(b.type==='theater'){
+    const sy=wallTop-h*0.22;
+    ellipse(p.x+W/2,sy,0.27*s,0.27*s,'#f3d37a','#8c6231',1.4);
+    cx2.fillStyle='#7b405a';cx2.font='bold '+Math.max(9,s*0.32)+'px sans-serif';cx2.textAlign='center';cx2.textBaseline='middle';
+    cx2.fillText('♪',q(p.x+W/2),q(sy));
+  }else if(b.type==='church'){
+    const tx=p.x+W/2,ty=wallTop-h*0.48;
+    poly([{x:tx-0.22*s,y:ty},{x:tx,y:ty-0.95*s*lift},{x:tx+0.22*s,y:ty}],'#ece7d9',outline,1.5);
+    seg({x:tx,y:ty-0.95*s*lift},{x:tx,y:ty-1.42*s*lift},2,'#c9a85b');
+    seg({x:tx-0.16*s,y:ty-1.18*s*lift},{x:tx+0.16*s,y:ty-1.18*s*lift},2,'#c9a85b');
+  }else if(b.type==='tavern'){
+    box(p.x+0.18*s,wallTop+roofH*0.10,0.36*s,0.22*s,'#e6c48a',outline,1);
+  }else if(b.type==='clinic'){
+    const cx=p.x+W/2,cy=wallTop-h*0.18,r=0.20*s;
+    box(cx-r*0.28,cy-r,r*0.56,r*2,'#d8574b');
+    box(cx-r,cy-r*0.28,r*2,r*0.56,'#d8574b');
+  }else if(b.type==='pasture'){
+    for(let i=0;i<=b.w*2;i++){
+      const fx=p.x+i*0.5*s;
+      box(fx,p.y+H-0.26*s,0.09*s,0.30*s,'#b78a57',outline,0.8);
+    }
+    seg({x:p.x,y:p.y+H-0.16*s},{x:p.x+W,y:p.y+H-0.16*s},2,'#d5ac74','#7d5a35');
+    box(p.x+W*0.66,p.y+H*0.42,0.55*s,0.38*s,'#e4c474',outline,1);
+    // 小羊图标
+    const sx2=p.x+W*0.28,sy2=p.y+H*0.55;
+    ellipse(sx2,sy2,0.16*s,0.13*s,'#f7f4ea','#8b8375',1);
+    ellipse(sx2+0.14*s,sy2-0.03*s,0.08*s,0.07*s,'#4b463f');
+  }else if(b.type==='warehouse'||b.type==='mechanic'||b.type==='repair'){
+    for(let i=1;i<6;i++) seg({x:p.x+0.14*s,y:wallTop-h*0.48+i*0.055*s*lift},{x:p.x+W-0.14*s,y:wallTop-h*0.48+i*0.055*s*lift},1,rgba('#ffffff',0.22));
+  }
+  // 拖拽高亮框（与 3D 版一致的合法性反馈）
+  if(buildDrag&&buildDrag.b===b){
+    box(p.x,p.y,W,H,buildDrag.ok?'rgba(45,160,110,.28)':'rgba(205,70,65,.32)',buildDrag.ok?'#23867a':'#c04b45',2.4);
+  }
+  // 木牌标签
+  const lp=proj(b.x+b.w/2,b.y+b.h/2,Math.max(1.2,h/(s*lift)+0.55));
+  b._lbl={x:lp.x,y:lp.y,text:b.label,type:b.type};
+}
+function BH2(type){return ({home_actor:2.1,theater:3.4,tavern:2.6,pasture:0.9,grocery:2.3,warehouse:1.9,church:3.2,police:2.5,clinic:2.1,canteen:2.2,repair:1.9,mechanic:1.9,school:2.2,park:1.2,house:2.0})[type]||2.0}
+function drawRoute(pts){
+  if(!pts||pts.length<2) return;
+  cx2.save();cx2.setLineDash([Math.max(4,5*cam.zoom),Math.max(3,4*cam.zoom)]);
+  cx2.beginPath();
+  pts.forEach((p,i)=>{const a=proj(p.x+0.5,p.y+0.5,0.06);i?cx2.lineTo(a.x,a.y):cx2.moveTo(a.x,a.y)});
+  cx2.strokeStyle='rgba(47,111,176,.78)';cx2.lineWidth=Math.max(2,2.4*cam.zoom);cx2.stroke();
+  cx2.restore();
+  pts.forEach(p=>{const a=proj(p.x+0.5,p.y+0.5,0.06);ellipse(a.x,a.y,Math.max(2,2.5*cam.zoom),Math.max(2,2.5*cam.zoom),'rgba(47,111,176,.9)','#ffffff',1)});
+}
+
+// ---------- 8 项表现动作（与 3D 版共享同一套骨骼关键帧与周期） ----------
+const POSE_MOTION={
+  sing:{label:'唱歌',cycle:1.2,desc:'双脚与肩同宽站立；右手持网头麦克风抬至唇边，左臂随节拍向上划弧，翻领与领结随胸腔起伏、开口歌唱',
+    rig(t){const beat=Math.sin(TAU*t),up=Math.abs(Math.sin(Math.PI*t));return {
+      bob:beat*0.025,lean:-0.04+beat*0.02,
+      head:{v:1.38,f:0.03,pitch:-0.10+beat*0.05,mouth:0.35+0.65*up,eyes:'closed'},
+      armL:[{u:-0.31,v:0.96,f:0.10},{u:-0.40-0.07*beat,v:0.92+0.20*beat,f:0.16+0.10*beat}],
+      armR:[{u:0.31,v:0.94,f:0.15},{u:0.20,v:1.19+0.03*beat,f:0.30}],
+      legL:[{u:-0.13,v:0.32,f:0.01},{u:-0.13,v:0.02,f:0.02}],
+      legR:[{u:0.13,v:0.32,f:0.01},{u:0.13,v:0.02,f:0.02}],props:{mic:'R',chest:true}}}},
+  move:{label:'移动',cycle:0.75,desc:'一脚踩自有滑板车踏板、另一脚周期性向后蹬地，双手牢牢握住车把两端把套、身体略前倾；沿道路直角折线滑行不斜穿',
+    rig(t){const kick=Math.max(0,Math.sin(TAU*t));return {
+      bob:Math.sin(TAU*t)*0.015,lean:0.14,scooter:true,
+      head:{v:1.36,f:0.06,pitch:0.04,mouth:0,eyes:'open'},
+      armL:[{u:-0.27,v:0.88,f:0.16},{u:-0.20,v:0.94,f:0.44}],
+      armR:[{u:0.27,v:0.88,f:0.16},{u:0.20,v:0.94,f:0.44}],
+      legL:[{u:-0.09,v:0.36,f:0.18-0.22*kick},{u:-0.09,v:0.04+0.12*kick,f:0.22-0.48*kick}],
+      legR:[{u:0.09,v:0.36,f:0.06},{u:0.09,v:0.16,f:0.04}],props:{scooter:true}}}},
+  eat:{label:'吃饭',cycle:1.6,desc:'停步站定；左手端碗（碗沿与热气）、右手握筷周期性将食物送至嘴边，头部微低并咀嚼；剧场后台用餐时脚边置旧戏箱权当餐座',
+    rig(t){const lift=Math.pow(Math.sin(Math.PI*t),2),chew=Math.sin(TAU*2*t)*0.03;return {
+      bob:0,lean:0.05,head:{v:1.35,f:0.03,pitch:0.16+chew,mouth:0.25+0.45*Math.abs(chew*10%1),eyes:'open'},
+      armL:[{u:-0.27,v:0.86,f:0.14},{u:-0.18,v:0.88+0.06*lift,f:0.28}],
+      armR:[{u:0.27,v:0.87,f:0.14},{u:0.10,v:1.02+0.16*lift,f:0.25+0.08*lift}],
+      legL:[{u:-0.12,v:0.32,f:0},{u:-0.12,v:0.02,f:0.02}],
+      legR:[{u:0.12,v:0.32,f:0},{u:0.12,v:0.02,f:0.02}],props:{bowl:'L'}}}},
+  sleep:{label:'睡眠',cycle:3.2,desc:'平躺静止、头枕手臂，胸腔随呼吸缓慢起伏；双眼闭合',
+    rig(t){return {lying:true,roll:0,bob:Math.sin(TAU*t)*0.018,
+      head:{f:-0.20,v:0.19,pitch:0,mouth:0,eyes:'closed'},
+      armL:[{u:-0.24,v:0.14,f:0.02},{u:-0.06,v:0.20,f:-0.16}],
+      armR:[{u:0.24,v:0.14,f:0.18},{u:0.10,v:0.18,f:0.40}],
+      legL:[{u:-0.10,v:0.12,f:0.78},{u:-0.10,v:0.09,f:1.18}],
+      legR:[{u:0.10,v:0.12,f:0.78},{u:0.10,v:0.09,f:1.18}],props:{}}}},
+  drink:{label:'喝酒',cycle:1.8,desc:'站定；右手举杯至唇边仰头饮下再缓缓放回，左手叉腰、躯干微后仰',
+    rig(t){const sip=t<0.45?Math.sin(Math.PI*t/0.45):0,rest=t<0.45?0:Math.sin(Math.PI*(t-0.45)/0.55);return {
+      bob:0,lean:-0.06-0.04*sip,head:{v:1.37,f:0.03,pitch:-0.22*sip,mouth:0.3*sip,eyes:sip>0.4?'closed':'open'},
+      armL:[{u:-0.34,v:0.92,f:0.02},{u:-0.18,v:0.78,f:0.04}],
+      armR:[{u:0.28,v:0.86+0.08*rest,f:0.12},{u:0.16+0.10*rest,v:0.90+0.34*sip,f:0.16+0.14*sip}],
+      legL:[{u:-0.12,v:0.32,f:0},{u:-0.12,v:0.02,f:0.02}],
+      legR:[{u:0.12,v:0.32,f:0},{u:0.12,v:0.02,f:0.02}],props:{glass:'R'}}}},
+  insomnia:{label:'失眠',cycle:2.0,desc:'保持躺姿但反复侧身翻身、头部左右转动，一手搭额、另一手不安摆动；双眼睁开',
+    rig(t){const s=Math.sin(TAU*t);return {lying:true,roll:0.28*s,bob:Math.sin(TAU*2*t)*0.02,
+      head:{f:-0.20+0.06*s,v:0.21,pitch:-0.10,mouth:0,eyes:'open',yaw:0.45*s},
+      armL:[{u:-0.28,v:0.14,f:0.06},{u:-0.34,v:0.16+0.10*Math.abs(s),f:0.34+0.10*s}],
+      armR:[{u:0.24,v:0.16,f:-0.06},{u:0.06,v:0.28,f:-0.18}],
+      legL:[{u:-0.10,v:0.12,f:0.78},{u:-0.12,v:0.10,f:1.16+0.06*s}],
+      legR:[{u:0.10,v:0.12,f:0.76},{u:0.08,v:0.10,f:1.14-0.06*s}],props:{}}}},
+  hurt:{label:'受伤／虚弱',cycle:2.4,desc:'原地停步、双膝微屈、躯干前倾低头，左手扶肋，右手攥住腋拐握把、以拐撑地，身体随呼吸轻微颤抖；旧戏箱置于脚边',
+    rig(t){const trem=Math.sin(TAU*3*t)*0.015;return {
+      bob:-0.03,lean:0.26+trem,head:{v:1.28,f:0.06,pitch:0.30,mouth:0,eyes:'closed'},
+      armL:[{u:-0.28,v:0.86,f:0.08},{u:-0.14+trem,v:0.84,f:0.20}],
+      armR:[{u:0.30,v:0.96,f:0.12},{u:0.305,v:0.82,f:0.17}],
+      legL:[{u:-0.14,v:0.30,f:0.05},{u:-0.14,v:0.02,f:0.06}],
+      legR:[{u:0.14,v:0.30,f:0.05},{u:0.14,v:0.02,f:0.06}],props:{chest:true,crutch:'R'}}}},
+  interact:{label:'与他人交互',cycle:1.6,desc:'面向对方站立并微微前倾点头；右臂周期性前伸做递交／接取手势，统一用于拜台、买卖、维修、索物资与驱赶',
+    rig(t){const ext=0.5+0.5*Math.sin(TAU*t-0.4);return {
+      bob:0,lean:0.09+0.05*ext,head:{v:1.36,f:0.04,pitch:0.10+0.08*ext,mouth:0.15,eyes:'open'},
+      armL:[{u:-0.27,v:0.88,f:0.02},{u:-0.26,v:0.62,f:0.06}],
+      armR:[{u:0.28,v:0.88,f:0.10+0.08*ext},{u:0.14,v:0.88+0.10*ext,f:0.20+0.36*ext}],
+      legL:[{u:-0.12,v:0.32,f:0},{u:-0.12,v:0.02,f:0.02}],
+      legR:[{u:0.12,v:0.32,f:0},{u:0.12,v:0.02,f:0.02}],props:{hand:'R'}}}}
+};
+function poseToMotion(pose){return POSE_MOTION[pose]||POSE_MOTION.sing}
+function facingFor(pose,cx,cz,order){
+  if(pose==='move'&&routeAnim&&routeAnim.cur){const a=routeAnim.cur,b=routeAnim.next;if(a&&b){const dx=b.x-a.x,dz=b.y-a.y;if(dx||dz)return Math.atan2(dx,dz)}}
+  const target=order&&order.action&&order.action.target;
+  const b=world.buildings.find(x=>x.id===target||x.type===target);
+  if(b) return Math.atan2((b.x+b.w/2)-cx,(b.y+b.h/2)-cz);
+  if(pose==='sing') return Math.PI;
+  return 0;
+}
+
+// ---------- 2D 像素卡通小人（大头、粗描边、平涂高光） ----------
+const PAL={ink:'#3b2b26',skin:'#f4cba6',skinS:'#e3b189',coat:'#8a3f64',coatS:'#662e4b',coatL:'#ad5a80',
+  shirt:'#fbf6ec',tie:'#e2b45e',pants:'#3b4c62',pantsL:'#556b86',shoe:'#3b2e29',sole:'#1d1918',
+  hair:'#3c2b24',hairL:'#584037',gold:'#dcb76b',blush:'#eaa49a'};
+function drawSprite(cx,cz,fac,pose,t,imgSrc,opt){
+  const M=poseToMotion(pose),r=M.rig(t);
+  const s=S()*1.12, base=proj(cx,cz,0), buck=base.y;
+  const cf=Math.cos(fac),sf=Math.sin(fac);
+  // 2D 立绘投影：u 右、v 上、f 前（前后只做轻微俯仰偏移，形成 3/4 卡通立绘）
+  const P=(u,v,f)=>{
+    const du=(u*cf+f*sf)*s, df=(f*cf-u*sf);
+    return {x:buck*0+base.x+du, y:buck-(v+r.bob)*s*0.92-df*s*0.23+ (r.lean||0)*0.10*s, df:df};
+  };
+  const front=cf>-0.25; // 是否朝向观众（可见面部）
+  const outline=PAL.ink;
+  const lw=Math.max(1.4,1.6*cam.zoom);
+  const limbW=Math.max(3.5,0.095*s), legW=Math.max(4,0.11*s);
+  // 地面阴影 + 蓝色选中环
+  ellipse(base.x,base.y+0.06*s,0.34*s,0.15*s,'rgba(35,60,35,.24)');
+  ellipse(base.x,base.y+0.06*s,0.36*s,0.16*s,null,'rgba(47,111,176,.88)',Math.max(1.5,2*cam.zoom));
+  // 自定义图片模式（沿用导入 PNG 能力）
+  if(imgSrc){
+    const img=window.__spriteImg;
+    if(img&&img.complete&&img.naturalWidth){
+      const w=0.85*s,h=1.55*s;
+      cx2.drawImage(img,base.x-w/2,base.y-h,w,h);
+      return;
+    }
+  }
+  // 躺姿（睡眠／失眠）：2D 横向平躺，头枕左、双腿向右铺开，脸朝上可见闭眼／睁眼
+  if(r.lying){
+    const roll=r.roll||0;
+    const cy=base.y-0.10*s+r.bob*s*0.6;
+    const tilt=roll*0.16*s;
+    const L=base.x-0.76*s, R=base.x+0.78*s;
+    const Y=(dx)=>cy+tilt*(dx/0.8);
+    // 枕头与被面（外套色）
+    rbox(L-0.06*s,Y(-0.62)-0.24*s,0.34*s,0.48*s,5,'#efe9d8',outline,1.3);
+    rbox(L+0.24*s,Y(0)-0.26*s,0.72*s,0.52*s,6,PAL.coat,outline,lw);
+    box(L+0.28*s,Y(0)-0.24*s,0.14*s,0.48*s,PAL.coatL);
+    box(L+0.26*s,Y(0)-0.15*s,0.16*s,0.30*s,PAL.shirt);
+    box(L+0.88*s,Y(0.22)-0.26*s,0.08*s,0.52*s,'#4a352c',outline,1);
+    // 头与朝上五官（头在左，面部朝天）
+    const hx=L+0.09*s,hy=Y(-0.62);
+    rbox(hx-0.15*s,hy-0.19*s,0.32*s,0.38*s,7,PAL.skin,outline,lw);
+    rbox(hx-0.18*s,hy-0.21*s,0.18*s,0.42*s,5,PAL.hair,outline,1.2);
+    rbox(hx-0.10*s,hy-0.21*s,0.26*s,0.09*s,4,PAL.hairL);
+    [-0.075,0.075].forEach(dy=>{
+      const ey=hy+dy*s-(r.head.yaw||0)*0.035*s;
+      const ex=hx+0.04*s;
+      if(r.head.eyes==='open'){ellipse(ex,ey,0.024*s,0.024*s,'#ffffff',outline,1);ellipse(ex+0.004*s,ey,0.013*s,0.014*s,'#2c2321')}
+      else seg({x:ex-0.010*s,y:ey-0.024*s},{x:ex-0.010*s,y:ey+0.024*s},Math.max(1.4,0.013*s),'#2c2321');
+      ellipse(ex+0.005*s,ey+0.045*s,0.016*s,0.012*s,rgba(PAL.blush,0.7));
+    });
+    ellipse(hx+0.11*s,hy-0.01*s,0.014*s,0.014*s,PAL.skinS);
+    if(r.head.mouth>0.1) ellipse(hx+0.12*s,hy+0.07*s,0.020*s,0.028*s,'#8a3c3c');
+    else seg({x:hx+0.12*s,y:hy+0.05*s},{x:hx+0.12*s,y:hy+0.10*s},Math.max(1.2,0.012*s),'#8a3c3c');
+    // 手臂：睡眠头枕手臂，失眠一手搭额
+    const aL0={x:L+0.34*s,y:Y(-0.20)-0.10*s},aL1={x:hx+0.02*s,y:hy-0.16*s-0.06*s*Math.abs(roll)};
+    const aR0={x:L+0.36*s,y:Y(-0.10)+0.14*s},aR1=roll
+      ?{x:hx+0.10*s,y:hy-0.24*s}
+      :{x:L+0.66*s,y:Y(0.10)+0.20*s};
+    seg(aL0,aL1,limbW,PAL.coatS,outline);seg(aR0,aR1,limbW,PAL.coat,outline);
+    ellipse(aL1.x,aL1.y,0.05*s,0.05*s,PAL.skin,outline,1.1);ellipse(aR1.x,aR1.y,0.05*s,0.05*s,PAL.skin,outline,1.1);
+    // 双腿向右铺开 + 分层鞋
+    const legStart=L+0.94*s;
+    [-0.13,0.13].forEach((off,i)=>{
+      const y=Y(0.28)+off*s+roll*(i?0.03:-0.03)*s;
+      seg({x:legStart,y},{x:R-0.14*s,y},legW,PAL.pants,outline);
+      rbox(R-0.16*s,y-0.08*s,0.18*s,0.16*s,3,PAL.shoe,outline,1.2);
+      box(R-0.04*s,y-0.08*s,0.06*s,0.16*s,PAL.sole);
+    });
+    return;
+  }
+  // 道具：自有滑板车（2D 侧视：水平踏板 + 前后轮 + 立杆 + 带橡胶把套的车把；双手按把套位置攥握）
+  const sc=r.props.scooter?(()=>{
+    const dir=cf>=0?1:-1;
+    return {dir,yDeck:base.y-0.13*s,xRear:base.x-dir*0.40*s,xFront:base.x+dir*0.36*s,
+      barX:base.x+dir*0.31*s,barY:base.y-0.92*s};
+  })():null;
+  if(sc){
+    const dir=sc.dir;
+    // 踏板与防滑高光
+    seg({x:sc.xRear,y:sc.yDeck},{x:sc.xFront,y:sc.yDeck},Math.max(5,0.095*s),'#8c9aa8',outline);
+    seg({x:sc.xRear+dir*0.06*s,y:sc.yDeck-0.032*s},{x:sc.xFront-dir*0.05*s,y:sc.yDeck-0.032*s},Math.max(1.5,0.026*s),'#cbd5e1');
+    // 立杆（踏板前端 → 车把）
+    seg({x:sc.xFront-dir*0.015*s,y:sc.yDeck-0.01*s},{x:sc.barX,y:sc.barY},Math.max(3.5,0.056*s),'#5b6875',outline);
+    // 车把与两端橡胶把套（把套略大于手掌，攥住时可见一圈橡胶边）
+    seg({x:sc.barX-dir*0.15*s,y:sc.barY},{x:sc.barX+dir*0.15*s,y:sc.barY},Math.max(3.5,0.056*s),'#3c4652',outline);
+    ellipse(sc.barX-dir*0.105*s,sc.barY,0.068*s,0.068*s,'#20242a',outline,1.2);
+    ellipse(sc.barX+dir*0.105*s,sc.barY,0.068*s,0.068*s,'#20242a',outline,1.2);
+    // 车轮（轮毂 + 随相位转动的辐条高光）
+    const wy=base.y-0.045*s;
+    [sc.xRear,sc.xFront].forEach(wx=>{
+      ellipse(wx,wy,0.105*s,0.105*s,'#2d333a',outline,1.4);
+      ellipse(wx,wy,0.048*s,0.048*s,'#8a98a6',outline,1);
+      const a=t*TAU*2;
+      ellipse(wx+Math.cos(a)*0.068*s,wy+Math.sin(a)*0.068*s,0.022*s,0.022*s,'#cbd5e1');
+    });
+  }
+  // 道具：旧戏箱（唱歌／受伤／后台用餐）
+  if((r.props.chest||(opt&&opt.backstage&&pose==='eat'))&&!r.props.scooter){
+    const b=r.props.chest?-0.52:0.48, c=P(b,0.15,-0.10);
+    rbox(c.x-0.20*s,c.y-0.17*s,0.40*s,0.34*s,3,'#99653f',outline,lw);
+    box(c.x-0.20*s,c.y-0.17*s,0.40*s,0.07*s,'#b58155');
+    seg({x:c.x-0.18*s,y:c.y-0.02*s},{x:c.x+0.18*s,y:c.y-0.02*s},Math.max(1.5,0.025*s),PAL.gold);
+    box(c.x-0.05*s,c.y-0.04*s,0.10*s,0.08*s,PAL.gold,outline,0.8);
+  }
+  // 道具：腋拐（受伤姿态）：木杆 + 腋托软垫 + 握把 + 防滑脚垫；握把握点即右手掌心
+  if(r.props.crutch){
+    const cTop=P(0.30,1.06,0.03),cBot=P(0.385,0.03,0.12),cGrip=P(0.33,0.82,0.10),cGripE=P(0.305,0.82,0.215);
+    const cMid=P(0.368,0.38,0.105);
+    seg(cBot,cTop,Math.max(4.5,0.084*s),'#c49a6c',outline);
+    seg(cBot,cMid,Math.max(4.5,0.070*s),'#b08659',outline);
+    seg(cGrip,cGripE,Math.max(3.5,0.062*s),'#4a3a2e',outline);
+    ellipse(cGrip.x,cGrip.y,0.032*s,0.032*s,PAL.gold,outline,1.1);
+    // 腋托软垫与上沿高光
+    rbox(cTop.x-0.105*s,cTop.y-0.058*s,0.21*s,0.105*s,6,'#7a5a44',outline,1.4);
+    rbox(cTop.x-0.076*s,cTop.y-0.044*s,0.152*s,0.032*s,4,'#96755b');
+    // 防滑脚垫
+    ellipse(cBot.x,cBot.y+0.012*s,0.062*s,0.036*s,'#2b2725',outline,1.1);
+  }
+  // 双腿（粗描边 + 分层鞋）
+  const hipL=P(r.legL[0].u,0.62,r.legL[0].f),hipR=P(r.legR[0].u,0.62,r.legR[0].f);
+  const knL=P(r.legL[0].u,Math.max(r.legL[0].v,0.32),r.legL[0].f),knR=P(r.legR[0].u,Math.max(r.legR[0].v,0.32),r.legR[0].f);
+  const ftL=P(r.legL[1].u,r.legL[1].v,r.legL[1].f),ftR=P(r.legR[1].u,r.legR[1].v,r.legR[1].f);
+  [knL,knR].forEach((k,i)=>{
+    seg(i?hipR:hipL,k,legW,PAL.pants,outline);
+    seg(k,i?ftR:ftL,legW*0.92,PAL.pants,outline);
+    ellipse((i?ftR:ftL).x,(i?ftR:ftL).y-0.015*s,0.08*s,0.048*s,PAL.shoe,outline,1.2);
+    box((i?ftR:ftL).x-0.08*s,(i?ftR:ftL).y+0.015*s,0.16*s,0.025*s,PAL.sole);
+  });
+  // 躯干：酒红外套 + 白衬衫 V 领 + 金领结 + 腰带
+  const waist=P(0,0.62,0),sh=P(0,1.24,0);
+  const torsoW=0.38*s,torsoH=Math.abs(waist.y-sh.y);
+  rbox(waist.x-torsoW/2,sh.y,torsoW,torsoH,4,PAL.coat,outline,lw);
+  box(waist.x-torsoW/2+0.04*s,sh.y+torsoH*0.05,0.06*s,torsoH*0.84,PAL.coatL);
+  poly([{x:waist.x-0.10*s,y:sh.y+0.02*s},{x:waist.x+0.10*s,y:sh.y+0.02*s},{x:waist.x,y:sh.y+torsoH*0.44}],PAL.shirt,outline,1);
+  poly([{x:waist.x-0.055*s,y:sh.y+0.08*s},{x:waist.x,y:sh.y+0.14*s},{x:waist.x-0.055*s,y:sh.y+0.20*s}],PAL.tie);
+  poly([{x:waist.x+0.055*s,y:sh.y+0.08*s},{x:waist.x,y:sh.y+0.14*s},{x:waist.x+0.055*s,y:sh.y+0.20*s}],PAL.tie);
+  ellipse(waist.x,sh.y+0.14*s,0.025*s,0.025*s,'#c88e3c');
+  box(waist.x-torsoW/2,waist.y-0.07*s,torsoW,0.075*s,'#4a352c',outline,1);
+  box(waist.x-0.045*s,waist.y-0.07*s,0.09*s,0.075*s,PAL.gold,outline,0.8);
+  // 颈部
+  box(sh.x-0.05*s,sh.y-0.11*s,0.10*s,0.12*s,PAL.skinS);
+  // 手臂（肩→肘→手）；移动姿态下双手落点直接锁在车把两端把套上，肘部随之前伸
+  const shL=P(-0.21,1.14,0),shR=P(0.21,1.14,0);
+  let elL=P(r.armL[0].u,r.armL[0].v,r.armL[0].f),haL=P(r.armL[1].u,r.armL[1].v,r.armL[1].f);
+  let elR=P(r.armR[0].u,r.armR[0].v,r.armR[0].f),haR=P(r.armR[1].u,r.armR[1].v,r.armR[1].f);
+  if(sc){
+    const dir=sc.dir;
+    haL={x:sc.barX-dir*0.105*s,y:sc.barY+0.002*s};
+    haR={x:sc.barX+dir*0.105*s,y:sc.barY+0.002*s};
+    elL={x:shL.x+(haL.x-shL.x)*0.52-dir*0.02*s,y:shL.y+(haL.y-shL.y)*0.46+0.055*s};
+    elR={x:shR.x+(haR.x-shR.x)*0.52+dir*0.02*s,y:shR.y+(haR.y-shR.y)*0.46+0.075*s};
+  }
+  // 后侧手臂先画（简化：左臂先）
+  if(sf>=0){ // 朝右时左臂在后
+    seg(shL,elL,limbW,PAL.coat,outline);seg(elL,haL,limbW*0.88,PAL.coatS,outline);ellipse(haL.x,haL.y,0.05*s,0.05*s,PAL.skin,outline,1.1);
+  }
+  // 头部：大头像素卡通 + 发型分层 + 五官
+  const hv=r.head.v+r.bob, hd=P(0,hv,0.02);
+  const hw=0.31*s,hh=0.30*s;
+  ellipse(hd.x-0.15*s,hd.y+hh*0.48,0.04*s,0.055*s,PAL.skinS,outline,1);
+  ellipse(hd.x+0.15*s,hd.y+hh*0.48,0.04*s,0.055*s,PAL.skinS,outline,1);
+  rbox(hd.x-hw/2,hd.y-hh/2,hw,hh,6,front?PAL.skin:PAL.hair,outline,lw);
+  // 头发顶与刘海
+  rbox(hd.x-hw/2-0.01*s,hd.y-hh/2-0.02*s,hw+0.02*s,0.12*s,5,PAL.hair,outline,1.2);
+  if(front){
+    poly([{x:hd.x-hw/2,y:hd.y-hh/2+0.08*s},{x:hd.x-0.02*s,y:hd.y-hh/2+0.08*s},{x:hd.x-0.08*s,y:hd.y-hh/2+0.17*s}],PAL.hairL);
+    const eyeY=hd.y+0.005*s;
+    [-0.065,0.065].forEach(u=>{
+      const ex=hd.x+u*s;
+      if(r.head.eyes==='open'){
+        ellipse(ex,eyeY,0.027*s,0.030*s,'#ffffff',outline,1);
+        ellipse(ex+(front?0.004*s:0),eyeY,0.015*s,0.018*s,'#2c2321');
+      }else seg({x:ex-0.025*s,y:eyeY},{x:ex+0.025*s,y:eyeY},Math.max(1.5,0.014*s),'#2c2321');
+      seg({x:ex-0.026*s,y:eyeY-0.055*s},{x:ex+0.024*s,y:eyeY-0.062*s},Math.max(1.2,0.012*s),PAL.hair);
+      ellipse(ex,eyeY+0.055*s,0.028*s,0.016*s,rgba(PAL.blush,0.75));
+    });
+    // 鼻头与嘴
+    ellipse(hd.x,hd.y+0.045*s,0.014*s,0.012*s,PAL.skinS);
+    if(r.head.mouth>0.1) ellipse(hd.x,hd.y+0.085*s,0.030*s,Math.max(1.2,(0.014+0.026*r.head.mouth)*s),'#8a3c3c',outline,0.9);
+    else seg({x:hd.x-0.025*s,y:hd.y+0.085*s},{x:hd.x+0.025*s,y:hd.y+0.085*s},Math.max(1.2,0.012*s),'#8a3c3c');
+  }else{
+    box(hd.x-0.04*s,hd.y-0.12*s,0.08*s,0.22*s,PAL.hairL);
+  }
+  // 前侧手臂与道具
+  if(sf<0){
+    seg(shL,elL,limbW,PAL.coat,outline);seg(elL,haL,limbW*0.88,PAL.coatS,outline);ellipse(haL.x,haL.y,0.05*s,0.05*s,PAL.skin,outline,1.1);
+  }
+  seg(shR,elR,limbW,PAL.coat,outline);seg(elR,haR,limbW*0.88,PAL.coatS,outline);ellipse(haR.x,haR.y,0.05*s,0.05*s,PAL.skin,outline,1.1);
+  if(r.props.crutch){
+    // 右手拄拐：手背上叠一道深色握把横条，读到“攥住握把”而不是虚扶
+    seg({x:haR.x-0.055*s,y:haR.y+0.012*s},{x:haR.x+0.055*s,y:haR.y+0.012*s},Math.max(2.5,0.03*s),'#4a3a2e');
+  }
+  if(r.props.mic==='R'){
+    const tip=P(0.17,r.head.v-0.04,0.34);
+    seg(haR,tip,Math.max(2,0.038*s),'#4b5563',outline);
+    ellipse(tip.x,tip.y,0.055*s,0.055*s,'#cbd5e1',outline,1.2);
+    ellipse(tip.x,tip.y,0.028*s,0.028*s,'#eef3f7');
+  }
+  if(r.props.glass==='R'){
+    const gc=P(r.armR[1].u,r.armR[1].v+0.10,r.armR[1].f);
+    rbox(gc.x-0.055*s,gc.y-0.08*s,0.11*s,0.15*s,2,'#e8b96a',outline,1.2);
+    box(gc.x-0.045*s,gc.y-0.04*s,0.09*s,0.05*s,'#f6d894');
+    seg({x:gc.x,y:gc.y+0.07*s},{x:gc.x,y:gc.y+0.12*s},Math.max(2,0.026*s),'#b3833d');
+  }
+  if(r.props.bowl==='L'){
+    const bc=P(r.armL[1].u,r.armL[1].v+0.03,r.armL[1].f);
+    ellipse(bc.x,bc.y,0.085*s,0.055*s,'#f7f2e6',outline,1.2);
+    ellipse(bc.x,bc.y-0.02*s,0.055*s,0.025*s,'#e6c98c');
+    // 热气与筷子
+    cx2.strokeStyle='rgba(255,255,255,.85)';cx2.lineWidth=Math.max(1,1.3*cam.zoom);
+    [-0.03,0.02].forEach(o=>{cx2.beginPath();cx2.moveTo(q(bc.x+o*s),q(bc.y-0.09*s));cx2.quadraticCurveTo(q(bc.x+(o+0.02)*s),q(bc.y-0.14*s),q(bc.x+o*s),q(bc.y-0.19*s));cx2.stroke()});
+    seg({x:bc.x+0.03*s,y:bc.y-0.03*s},{x:haR.x,y:haR.y},Math.max(1.2,0.014*s),'#8b5e3c');
+  }
+  if(r.props.hand==='R'){
+    rbox(haR.x-0.08*s,haR.y-0.06*s,0.16*s,0.11*s,2,'#e8d3ab',outline,1.1);
+  }
+}
+
+// ---------- 标签与标签木牌 ----------
+function drawLabels(){
+  world.buildings.forEach(b=>{
+    const L=b._lbl;if(!L)return;
+    cx2.save();
+    cx2.font='600 '+Math.max(9,10.5*Math.min(1.3,cam.zoom))+'px "PingFang SC","Microsoft YaHei",sans-serif';
+    const w=cx2.measureText(L.text).width+12;
+    rbox(L.x-w/2,L.y-13,w,18,4,'rgba(94,66,43,.92)','#e7cfa6',1);
+    cx2.fillStyle='#fff5df';cx2.textAlign='center';cx2.textBaseline='middle';
+    cx2.fillText(L.text,L.x,L.y-4);
+    cx2.restore();
+  });
+}
+
+// ---------- 行动路径与角色位置 ----------
+function setActorImage(src){
+  if(!src){window.__spriteImg=null;return}
+  const im=new Image();im.src=src;window.__spriteImg=im;
+}
+function actorPos(now){
+  if(routeAnim){
+    const u=clamp((now-routeAnim.start)/routeAnim.dur,0,1);
+    const seg=Math.min(routeAnim.pts.length-2,Math.floor(u*(routeAnim.pts.length-1)));
+    const local=clamp(u*(routeAnim.pts.length-1)-seg,0,1);
+    const a=routeAnim.pts[seg],b=routeAnim.pts[seg+1];
+    routeAnim.cur=a;routeAnim.next=b;
+    return {x:a.x+0.5+(b.x-a.x)*local,z:a.y+0.5+(b.y-a.y)*local};
+  }
+  const a=(lastOrder&&lastOrder.presentation)||null;
+  const cell=a&&a.cell?a.cell:(world&&(world.actor.pos||world.actor.roadPos)||{x:2,y:2});
+  return {x:cell.x+0.5,z:cell.y+0.5};
+}
+function setOrder(order,pts){
+  lastOrder=order||null;
+  if(pts&&pts.length>1){
+    routeAnim={pts,dur:Math.min(620,220+pts.length*55),start:performance.now(),cur:pts[0],next:pts[1]};
+  }else routeAnim=null;
+}
+
+// ---------- 2D 预览室（星露谷草地展台） ----------
+function studioFacing(pose){return (STUDIO_FACING[pose]===undefined?0.10:STUDIO_FACING[pose])+facingShift}
+function studioCamReset(){studioZoom=1;facingShift=0;cam.zoom=8.6;cam.lift=0.72;cam.ox=CW/2;cam.oy=CH*0.72}
+function drawStudioStage(){
+  const bgc='#a8dc7c';
+  box(0,0,CW,CH,'#eaf2d8');
+  // 草地展台（像素方格）
+  const s=CELL*cam.zoom,GW=CW*0.78,GH=CH*0.62,gx=(CW-GW)/2,gy=CH*0.22;
+  box(gx+10,gy+12,GW,GH,'rgba(50,80,45,.18)');
+  box(gx,gy,GW,GH,bgc,'#6ba84e',2);
+  for(let iy=0;iy<Math.ceil(GH/s);iy++) for(let ix=0;ix<Math.ceil(GW/s);ix++){
+    const tx=gx+ix*s,ty=gy+iy*s,w=Math.min(s,gx+GW-tx),h=Math.min(s,gy+GH-ty);
+    if((ix+iy)%2===0) box(tx,ty,w,h,'rgba(255,255,255,.07)');
+    if(w>s*0.5&&h>s*0.5&&hash(ix,iy,31)>0.90){
+      ellipse(tx+w*0.5,ty+h*0.55,0.09*s,0.07*s,['#fff4c7','#f4a5bc','#ffffff'][Math.floor(hash(ix,iy,33)*3)]);
+    }
+  }
+  // 木栅栏背景
+  for(let x=gx;x<gx+GW;x+=s*0.85){
+    box(x,gy-s*0.48,s*0.16,s*0.55,'#b38756','#6d4d31',1.2);
+  }
+  seg({x:gx,y:gy-s*0.30},{x:gx+GW,y:gy-s*0.30},Math.max(3,s*0.11),'#c69a68','#6d4d31');
+  seg({x:gx,y:gy-s*0.12},{x:gx+GW,y:gy-s*0.12},Math.max(3,s*0.11),'#c69a68','#6d4d31');
+  // 角色脚下的木台
+  const fx=CW/2,fy=CH*0.72;
+  ellipse(fx,fy,0.52*s,0.22*s,'rgba(45,75,40,.26)');
+  ellipse(fx,fy,0.56*s,0.24*s,null,'rgba(47,111,176,.85)',2.4);
+}
+function renderStudio(now){
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  if(cv.width!==CW*dpr){cv.width=CW*dpr;cv.height=CH*dpr}
+  cx2.setTransform(dpr,0,0,dpr,0,0);
+  snap=2; // 预览室开启 2px 像素栅格
+  const M=poseToMotion(studio.pose);
+  const dt=studio.lastT?Math.min(100,now-studio.lastT):0;studio.lastT=now;
+  if(studio.playing){
+    studio.phase+=dt/1000*studio.speed/M.cycle;
+    if(studio.phase>=1){
+      studio.phase%=1;
+      if(studio.auto){
+        const idx=STUDIO_POSES.indexOf(studio.pose);
+        studio.pose=STUDIO_POSES[(idx+1)%STUDIO_POSES.length];
+        studio.phase=0;
+        if(studio.onPose) studio.onPose(studio.pose);
+      }
+    }
+  }
+  cam.zoom=8.6*studioZoom;cam.ox=CW/2;cam.oy=CH*0.72;
+  drawStudioStage();
+  const img=world&&world.actor&&world.actor.sprite&&world.actor.sprite.type==='image'?world.actor.sprite.src:null;
+  drawSprite(0,0,studioFacing(studio.pose),studio.pose,studio.phase,img);
+  snap=1;
+  cx2.save();
+  cx2.font='600 13px "PingFang SC","Microsoft YaHei",sans-serif';
+  cx2.fillStyle='#556058';cx2.textAlign='left';
+  cx2.fillText('2D 像素卡通 · 动作预览室（不驱动社区时间步）',22,34);
+  cx2.font='12px "PingFang SC","Microsoft YaHei",sans-serif';
+  cx2.fillStyle='#7a8579';
+  cx2.fillText(M.label+' · 周期 '+M.cycle.toFixed(2)+'s · 相位 '+Math.round(studio.phase*100)+'% · 速度 '+studio.speed.toFixed(2)+'x',22,54);
+  cx2.textAlign='right';cx2.fillText('拖拽平移 · 滚轮缩放 · 双击复位',CW-22,CH-18);
+  cx2.restore();
+  if(studio.onFrame&&now-studio.uiTick>110){studio.uiTick=now;studio.onFrame(studio.pose,studio.phase,studio.playing,studio.speed,studio.auto)}
+}
+function bindStudioPointer(){
+  if(studioBound)return;studioBound=true;
+  studioCv.addEventListener('pointerdown',e=>{
+    if(e.button!==0)return;e.preventDefault();
+    try{studioCv.setPointerCapture(e.pointerId)}catch(_){}
+    studioDrag={x:e.clientX,y:e.clientY,ox:cam.ox,oy:cam.oy};
+  });
+  studioCv.addEventListener('pointermove',e=>{
+    if(!studioDrag)return;
+    cam.ox=studioDrag.ox+(e.clientX-studioDrag.x);
+    cam.oy=studioDrag.oy+(e.clientY-studioDrag.y);
+  });
+  const end=()=>{studioDrag=null};
+  studioCv.addEventListener('pointerup',end);studioCv.addEventListener('pointercancel',end);
+  studioCv.addEventListener('wheel',e=>{e.preventDefault();studioZoom=clamp(studioZoom*(e.deltaY>0?0.9:1.1),0.55,2)},{passive:false});
+  studioCv.addEventListener('dblclick',()=>studioCamReset());
+}
+function openStudio(canvas,pose){
+  if(!studioOn){savedCv=cv;savedCtx=cx2;savedCam=Object.assign({},cam);studioOn=true}
+  studioCv=canvas;studioCtx=canvas.getContext('2d');
+  cv=studioCv;cx2=studioCtx;studio.lastT=0;studio.phase=0;
+  if(pose&&POSE_MOTION[pose]) studio.pose=pose;
+  studioCamReset();bindStudioPointer();renderStudio(performance.now());
+}
+function closeStudio(){
+  if(!studioOn)return;
+  studioOn=false;studio.playing=true;studio.auto=false;
+  cv=savedCv;cx2=savedCtx;Object.assign(cam,savedCam);
+  updateViewInfo();render(performance.now());
+}
+
+// ---------- 主渲染循环 ----------
+function render(now){
+  if(studioOn&&studioCv){renderStudio(now);return}
+  if(!cv||!world) return;
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  if(cv.width!==CW*dpr){cv.width=CW*dpr;cv.height=CH*dpr}
+  cx2.setTransform(dpr,0,0,dpr,0,0);
+  snap=1;
+  cx2.fillStyle='#e8f0dc';cx2.fillRect(0,0,CW,CH);
+  const pos=actorPos(now);
+  if(follow){const fp=proj(pos.x,pos.z,0);cam.ox+=CW/2-fp.x;cam.oy+=CH/2-fp.y}
+  drawGround();
+  let decor=null;
+  const pr=(lastOrder&&lastOrder.presentation)||null;
+  const pts=(pr&&pr.route&&pr.route.length)?pr.route:null;
+  if(routeAnim) drawRoute(routeAnim.pts);else if(pts) drawRoute(pts);
+  // 按 y 深度合并建筑、装饰物、小人
+  decor=buildDecor();
+  const items=[];
+  world.buildings.forEach(b=>items.push({d:b.y+b.h,kind:'b',v:b}));
+  decor.forEach(t=>items.push({d:t.y,kind:'d',v:t}));
+  items.push({d:pos.z+0.45,kind:'a'});
+  items.sort((a,b)=>a.d-b.d);
+  const aid=lastOrder?lastOrder.action.id:'idle_hum';
+  const pose=(previewPose&&now<previewUntil)?previewPose:((lastOrder&&lastOrder.presentation&&lastOrder.presentation.pose)||window.Sim.poseOf(aid));
+  const fac=facingFor(pose,pos.x,pos.z,lastOrder);
+  const motion=poseToMotion(pose);
+  const t=((now/1000)%motion.cycle)/motion.cycle;
+  const backstage=!!(lastOrder&&lastOrder.action&&lastOrder.action.venue==='剧场后台');
+  items.forEach(it=>{
+    if(it.kind==='b') drawBuilding(it.v);
+    else if(it.kind==='d') drawTree(it.v.x,it.v.y,it.v.kind);
+    else drawSprite(pos.x,pos.z,fac,pose,t,world.actor.sprite&&world.actor.sprite.type==='image'?world.actor.sprite.src:null,backstage?{backstage:true}:null);
+  });
+  drawLabels();
+  const bub=document.getElementById('actorBubble');
+  if(bub){
+    const p=proj(pos.x,pos.z,1.8);
+    bub.style.left=p.x+'px';bub.style.top=p.y+'px';
+    bub.textContent='音乐剧演员 · '+motion.label+(lastOrder?'（'+lastOrder.action.label+'）':'');
+  }
+}
+function loop(now){render(now);requestAnimationFrame(loop)}
+
+// ---------- 建筑拖拽 & 镜头平移 ----------
+function pickBuilding(sx,sy){
+  const list=world.buildings.slice().sort((a,b)=>(b.y+b.h)-(a.y+a.h));
+  for(const b of list){
+    if(b.id==='plaza') continue;
+    const p=proj(b.x,b.y,0),s=S();
+    const top=p.y-(BH2(b.type)*s*cam.lift);
+    if(sx>=p.x-0.15*s&&sx<=p.x+(b.w+0.15)*s&&sy>=top&&sy<=p.y+b.h*s+0.12*s) return b;
+  }
+  return null;
+}
+function bindPointer(){
+  const S0=window.Sim;
+  cv.addEventListener('pointerdown',e=>{
+    if(e.button!==0)return;e.preventDefault();
+    try{cv.setPointerCapture(e.pointerId)}catch(_){}
+    const rect=cv.getBoundingClientRect();
+    const sx=(e.clientX-rect.left)*(CW/rect.width),sy=(e.clientY-rect.top)*(CH/rect.height);
+    const b=pickBuilding(sx,sy);
+    if(b&&!b.fixed){
+      const g=unproj(sx,sy);
+      buildDrag={b,startGX:g.x,startGZ:g.z,dx:0,dy:0,ok:true};
+      hoverBuild=b;return;
+    }
+    camDrag={x:e.clientX,y:e.clientY,ox:cam.ox,oy:cam.oy};
+  });
+  cv.addEventListener('pointermove',e=>{
+    const rect=cv.getBoundingClientRect();
+    const sx=(e.clientX-rect.left)*(CW/rect.width),sy=(e.clientY-rect.top)*(CH/rect.height);
+    if(buildDrag){
+      const g=unproj(sx,sy);
+      const dx=Math.round(g.x-buildDrag.startGX),dy=Math.round(g.z-buildDrag.startGZ);
+      buildDrag.dx=dx;buildDrag.dy=dy;
+      const nx=buildDrag.b.x+dx,ny=buildDrag.b.y+dy;
+      const r=S0.canPlace(buildDrag.b,nx,ny,world.buildings,world.map);
+      buildDrag.ok=r.ok;
+      const hint=document.getElementById('dragHint');
+      if(hint) hint.textContent=r.ok?('目标格 ('+nx+','+ny+')：可放置，南向门口保留'):('目标格 ('+nx+','+ny+')：'+r.reason+'，松手将回弹');
+      return;
+    }
+    if(camDrag){
+      cam.ox=camDrag.ox+(e.clientX-camDrag.x)*(CW/rect.width);
+      cam.oy=camDrag.oy+(e.clientY-camDrag.y)*(CH/rect.height);
+      updateViewInfo();return;
+    }
+    const hb=pickBuilding(sx,sy);
+    if((hb&&hb.id)!==(hoverBuild&&hoverBuild.id)){hoverBuild=hb;cv.style.cursor=hb&&!hb.fixed?'grab':'move'}
+  });
+  const end=()=>{
+    if(buildDrag){
+      const bd=buildDrag,b=bd.b,nx=b.x+bd.dx,ny=b.y+bd.dy;
+      const r=S0.canPlace(b,nx,ny,world.buildings,world.map);
+      if(r.ok){b.x=nx;b.y=ny;S0.log(world,'布局',b.label+' 移动至 ('+nx+','+ny+')');toastLocal(b.label+' 已放置')}
+      else toastLocal('回弹：'+r.reason);
+      const hint=document.getElementById('dragHint');
+      if(hint) hint.textContent='拖动任意非固定建筑重排布局；红框表示位置非法将回弹，建筑不得压道路、河流或广场，且须为南向门口留出空间。';
+      buildDrag=null;
+      if(window.__demo&&window.__demo.afterLayout) window.__demo.afterLayout();
+    }
+    camDrag=null;
+  };
+  cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+  cv.addEventListener('wheel',e=>{e.preventDefault();zoomView(e.deltaY>0?0.92:1.08);updateViewInfo()},{passive:false});
+}
+function toastLocal(msg){
+  const t=document.getElementById('toast');if(!t)return;
+  t.textContent=msg;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2200);
+}
+function updateViewInfo(){
+  const el=document.getElementById('viewInfo');
+  if(el) el.textContent='2D 俯视 · 立面 '+Math.round(cam.lift*100)+'% · 缩放 '+cam.zoom.toFixed(2)+'x';
+}
+function init(canvas,initialWorld,onLayoutChange,opts){
+  cv=canvas;cx2=cv.getContext('2d');world=initialWorld;
+  window.__demo=window.__demo||{};
+  window.__demo.afterLayout=onLayoutChange||function(){};
+  bindPointer();resetView();
+  if(opts&&opts.pose) preview(opts.pose,1e12);
+  if(opts&&opts.focus){follow=true;cam.zoom=2.4}
+  updateViewInfo();render(performance.now());requestAnimationFrame(loop);
+}
+function setWorld(w){world=w;previewPose=null;previewUntil=0;resetView();updateViewInfo()}
+function preview(pose,ms){previewPose=pose;previewUntil=performance.now()+(ms||4000)}
+function viewApi(){return {cam,init,STUDIO_POSES,poseToMotion,POSE_MOTION,studio,
+  openStudio,closeStudio,studioResetCam:studioCamReset,studioState:()=>Object.assign({},studio),
+  studioSetPose:(pose)=>{if(POSE_MOTION[pose]){studio.pose=pose;studio.phase=0;studio.lastT=0;if(studio.onPose)studio.onPose(pose)}},
+  studioSetPlaying:(on)=>{studio.playing=!!on;studio.lastT=0},
+  studioSetSpeed:(k)=>{studio.speed=clamp(k,0.1,3)},
+  studioSetPhase:(v)=>{studio.phase=clamp(v,0,0.999);studio.lastT=0},
+  studioSetAuto:(on)=>{studio.auto=!!on},
+  studioOnFrame:(fn)=>{studio.onFrame=fn},studioOnPose:(fn)=>{studio.onPose=fn},
+  activePose:()=>(previewPose&&performance.now()<previewUntil)?previewPose:null,renderNow:(t)=>render(t===undefined?performance.now():t),fitView,resetView,focusActor,rotateView,tiltView,zoomView,setOrder,setWorld,setActorImage,preview,poseToMotion,POSE_MOTION,updateViewInfo}}
+window.View2D=viewApi();window.View3D=window.View2D;
+})();
+</script>
+
+<script id="ui">
+(function(){
+'use strict';
+const S=window.Sim;
+const $=id=>document.getElementById(id);
+const r1=v=>Math.round(v*10)/10;   // 与 sim-core 同口径，UI 结算展示用
+const cell=S.CFG.cell;
+let world=S.createWorld({seed:42});
+let timer=null,lastOrder=null;
+
+function toast(msg){
+  const t=$('toast');t.textContent=msg;t.style.display='block';
+  clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2200);
+}
+function pct(v){return Math.max(0,Math.min(100,v))}
+function barColor(v){return v<30?'#c04b45':(v<50?'#c98222':'#23867a')}
+function nameOfDay(d){return '周'+'日一二三四五六'[d%7]}
+
+const V3=window.View3D;
+function buildMap(){
+  V3.setWorld(world);
+  V3.setOrder(lastOrder,null);
+  renderActor();
+}
+function fitMap(){if(!$('studioMask').hidden)return;V3.fitView();V3.updateViewInfo()}
+function renderPoseCard(pose,aid,m){
+  const info=$('poseInfo'),grid=$('poseGrid');
+  if(!info||!grid) return;
+  info.innerHTML='<b>当前姿态：'+m.label+'</b>（结算 '+aid+'）· 周期 '+m.cycle+'s'+
+    '<div class="desc">'+m.desc+'</div>';
+  const ids=Object.keys(V3.POSE_MOTION);
+  const html=ids.map(id=>'<button data-pose="'+id+'"'+(id===pose?' class="on"':'')+'>'+V3.POSE_MOTION[id].label+'</button>').join('');
+  if(grid.dataset.ids!==ids.join(',')){grid.innerHTML=html;grid.dataset.ids=ids.join(',')}
+  else Array.from(grid.children).forEach(b=>b.classList.toggle('on',b.dataset.pose===pose));
+}
+function renderActor(){
+  const pr=(lastOrder&&lastOrder.presentation)||null;
+  const pts=(pr&&pr.route&&pr.route.length)?pr.route:null;
+  V3.setOrder(lastOrder,pts);
+  const aid=lastOrder?lastOrder.action.id:'idle_hum';
+  const pose=V3.activePose()||((lastOrder&&lastOrder.presentation&&lastOrder.presentation.pose)||S.poseOf(aid));
+  const m=V3.poseToMotion(pose);
+  const st=S.ACTION_STEPS[aid]||0;
+  const cell=pr&&pr.cell?pr.cell:S.targetCell(world,lastOrder?lastOrder.action.target:'home_actor');
+  $('spriteInfo').textContent='2D 像素立绘 / '+pose+'（'+m.label+'，结算 '+aid+'）· 帧周期 '+m.cycle+'s · 动作消耗 '+st+
+    ' 步 · 道路坐标 ('+cell.x+','+cell.y+') · 沿路折线 '+(pr&&pr.route?pr.route.length-1:0)+' 段 / '+
+    (pr&&pr.route_meta?pr.route_meta.length:0)+' 格（四邻域，不斜穿；24 步/天，支持导入 PNG 或动作清单 JSON）';
+  renderPoseCard(pose,aid,m);
+}
+function renderClock(){
+  $('clockText').textContent='第 '+world.day+' 天 '+nameOfDay(world.day)+' '+String(world.hour).padStart(2,'0')+':00';
+  const order=world.orders[world.orders.length-1];
+  let loc='',step='';
+  if(order){
+    const b=world.buildings.find(x=>x.id===order.action.target||x.type===order.action.target);
+    loc=order.action.venue?(' @ '+order.action.venue):(b?(' @ '+b.label):(order.action.busk_spot?(' @ '+order.action.busk_spot):''));
+    step=order.time.action_steps>1
+      ? ' · '+order.time.step_index+'/'+order.time.action_steps+' 步'
+      : ' · 今日第 '+order.time.step_index+' 次（每次 1 步）';
+  }
+  $('phaseText').textContent=order?('当前：'+((order.presentation&&order.presentation.pose_label)||order.action.label)+'（'+order.action.label+'）'+loc+step):'就绪';
+}
+function renderStats(){
+  const a=world.actor;
+  const items=[
+    ['健康',a.health],['心情',a.mood],['道具耐久',a.durability],['服装状态',a.costume],
+    ['存款 na',a.coin],['食物',a.food]
+  ];
+  let html='';
+  items.forEach(([k,v])=>{
+    const max=(k==='存款 na'||k==='食物')?20:100;
+    const w=pct(v/max*100);
+    html+='<div class="stat-row"><span class="lbl">'+k+'</span><span class="bar"><i style="width:'+w+'%;background:'+barColor(max===100?v:60)+'"></i></span><span class="val">'+r1(v)+'</span></div>';
+  });
+  $('statsBox').innerHTML=html;
+  const coef=S.qualityCoef(a,world);
+  $('qualityTag').textContent='演出质量系数 '+coef.toFixed(2);
+  const tags=[];
+  if(a.injured>0) tags.push('<span class="tag on">受伤 '+a.injured+' 天</span>');
+  if(a.insomnia) tags.push('<span class="tag on">失眠 −0.2</span>');
+  if(a.costume<40) tags.push('<span class="tag on">服装差 −0.2</span>');
+  if(a.durability<30) tags.push('<span class="tag on">耐久低 −0.4 / 事故 +15%</span>');
+  if(a.bowed) tags.push('<span class="tag good">已拜台</span>');
+  if(world.invitedDay===world.day) tags.push('<span class="tag on">受邀日：原日程取消</span>');
+  if(world.day%7===0) tags.push('<span class="tag'+(a.buskSpot&&a.buskSpot.kind==='intersection'?' on':'')+'">本周卖唱点：'+(a.buskSpot?a.buskSpot.label+(a.buskDisperseThisWeek?' · 已被驱赶':''):'待 14:00 随机抽定')+(a.buskDisperseCount?'（累计被驱赶 '+a.buskDisperseCount+' 次）':'')+'</span>');
+  tags.push('<span class="tag">事故率 '+Math.round(S.accidentChance(world)*100)+'%</span>');
+  tags.push('<span class="tag">滑板车资产 4 na</span>');
+  tags.push('<span class="tag">今日采风 '+a.forageStepsToday+'/'+world.params.health.forageMaxStepsPerDay+' 步</span>');
+  $('statusTags').innerHTML=tags.join('');
+}
+function renderDepot(){
+  const keys=['na','food','water','air','metal','wood','plastic','stone','ingredient','parts','electronics','power'];
+  const zh={na:'公共金币',food:'食物',water:'水',air:'空气',metal:'金属',wood:'木材',plastic:'塑料',stone:'石料',ingredient:'食材',parts:'零件',electronics:'电子件',power:'电力'};
+  $('depotBox').innerHTML=keys.map(k=>'<div class="depot-item"><span>'+zh[k]+'</span><b>'+r1(world.depot[k])+'</b></div>').join('');
+  $('depotNet').textContent=world.lastExchange;
+}
+function renderLedger(){
+  const l=world.ledger,a=world.actor;
+  const base=r1(l.rehearsal+l.stage+l.food+l.rent);
+  const rows=[
+    ['排练收入（理论 +6）','+'+l.rehearsal],
+    ['周六演出收入（理论 +5）','+'+l.stage],
+    ['食物支出（理论 −36）','−'+Math.abs(l.food)],
+    ['房租（理论 −2）','−'+Math.abs(l.rent)],
+    ['基础净额（理论 −27）',(base>=0?'+':'')+base],
+    ['额外收入（卖唱／牧场／受邀）','+'+l.extra],
+    ['可选支出','−'+l.optional],
+    ['当前存款','+'+r1(a.coin)]
+  ];
+  $('ledgerBox').innerHTML='<table><thead><tr><th>本周项目</th><th class="num">数值 (na)</th></tr></thead><tbody>'+
+    rows.map((r,i)=>'<tr'+(i===4?' style="font-weight:600;background:var(--blue-soft)"':'')+'><td>'+r[0]+'</td><td class="num">'+r[1]+'</td></tr>').join('')+
+    '</tbody></table>';
+}
+function renderLogs(){
+  const lines=world.logs.slice(-80).reverse();
+  $('logBox').innerHTML=lines.map(x=>'<div class="logline '+x.cls+'"><b>D'+x.day+' '+String(x.hour).padStart(2,'0')+':00 ['+x.type+']</b> '+x.text+'</div>').join('');
+  $('logCount').textContent=world.logs.length+' 条';
+}
+function renderOrder(order){
+  lastOrder=order||world.orders[world.orders.length-1];
+  $('orderJson').textContent=lastOrder?JSON.stringify(lastOrder,null,2):'等待首个 tick...';
+}
+function renderParams(){
+  const flat=S.flattenParams(world.params);
+  let html='<table style="width:100%;font-size:11px;border-collapse:collapse">';
+  Object.keys(flat).forEach(k=>{
+    html+='<tr><td style="padding:2px 4px;color:var(--ink-2)">'+(S.PARAM_LABELS[k]||k)+'</td>'+
+      '<td style="padding:2px 4px;text-align:right"><input data-param="'+k+'" type="number" step="any" value="'+flat[k]+'" style="width:78px;text-align:right;font-size:11px;padding:2px 4px"></td></tr>';
+  });
+  html+='</table>';
+  $('paramBox').innerHTML=html;
+  const sc=S.BIO_SCOPE;
+  $('bioScopeInfo').textContent='对生物唱歌生效范围：仅 '+Object.values(sc.allowedTargets).join('／')+
+    '（同一地块面对面、1 步/次、每天 ≤'+sc.maxPerDay+' 次）；排除：'+Object.values(sc.blockedTargets).join('、')+'；'+sc.effect;
+  const sel=$('selBioTarget');
+  if(sel&&!sel.options.length){
+    const opts=Object.assign({},sc.allowedTargets,sc.blockedTargets);
+    Object.keys(opts).forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=opts[k]+' ('+k+')';sel.appendChild(o)});
+  }
+  $('paramMeta').textContent='roleparams/1.0 · '+S.CFG.ticksPerDay+' 步/天 · '+Object.keys(flat).length+' 项';
+}
+function applyParamInputs(){
+  const inputs=$('paramBox').querySelectorAll('input[data-param]');
+  const data={};
+  inputs.forEach(i=>{data[i.dataset.param]=Number(i.value)});
+  const r=S.applyParams(world,data);
+  if(!r.ok){toast(r.reason);return}
+  renderParams();renderAll();
+  toast('已应用 '+inputs.length+' 项角色参数（初始类参数将随重置生效）');
+}
+function downloadJson(obj,name){
+  const blob=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+}
+function renderAll(order){
+  renderClock();renderStats();renderDepot();renderLedger();renderLogs();renderOrder(order);
+  renderActor();
+  const M=S.mapOf(world);
+  $('mapMeta').textContent='已放 '+world.buildings.length+' 栋 · '+M.cols+'×'+M.rows+' · '+M.schema+' · 门固定朝南 · 2D 拖拽不可重叠、不压道路';
+}
+function step(){
+  const o=S.tick(world);
+  renderAll(o);
+}
+function play(){
+  if(timer){clearInterval(timer);timer=null;$('btnPlay').textContent='播放';return}
+  $('btnPlay').textContent='暂停';
+  const ms=parseInt($('selSpeed').value,10);
+  timer=setInterval(step,ms);
+}
+let mapMode='default';
+function reset(){
+  if(timer){clearInterval(timer);timer=null;$('btnPlay').textContent='播放'}
+  const seed=$('chkFixed').checked?42:Math.floor(Math.random()*1e9);
+  const M=mapMode==='alt'?S.makeAltMap():S.defaultMap();
+  world=S.createWorld({seed,map:M,buildings:mapMode==='alt'?S.autoBuildingsForMap(M):undefined});
+  lastOrder=null;renderLogs();buildMap();renderParams();renderAll();
+}
+// 先导出角色参数包，再挂到（可能完全不同的）目标地图并校验兼容性
+function switchMap(mode){
+  const wasPlaying=!!timer;
+  if(timer){clearInterval(timer);timer=null;$('btnPlay').textContent='播放'}
+  const pack=S.exportParams(world);
+  let nw;
+  try{
+    const M=mode==='alt'?S.makeAltMap():S.defaultMap();
+    nw=S.createWorld({seed:42,map:M,buildings:mode==='alt'?S.autoBuildingsForMap(M):undefined});
+  }catch(e){toast('创建目标地图失败：'+e.message);if(wasPlaying)play();return}
+  const r=S.mountRolePack(nw,pack);
+  if(!r.ok){toast('挂载失败：'+r.reason);if(wasPlaying)play();return}
+  world=nw;mapMode=mode;lastOrder=null;drag=null;
+  buildMap();renderParams();renderAll();
+  const c=r.compat;
+  $('mapCompat').textContent='当前：'+(mode==='alt'?'地图 B（40×24）':'默认地图 A（44×28）')+' · '+(c.same_map?'同图':'跨图')+'挂载成功 · '+c.map_schema+' · '+c.buildings+' 栋建筑 · 地点池 '+r.spots_kept+' 条'+(r.spots_dropped>0?'（裁剪 '+r.spots_dropped+'）':'')+(c.warnings.length?' · 提示 '+c.warnings.length+' 项':'');
+  if(wasPlaying) play();
+  toast('已导出 roleparams/1.0 并挂载到'+(mode==='alt'?'地图 B':'默认地图')+'：兼容检查通过');
+}
+function runWeek(){
+  if(timer){clearInterval(timer);timer=null;$('btnPlay').textContent='播放'}
+  const endDay=Math.ceil(world.day/7)*7+1;
+  const n=(endDay-world.day)*24;
+  for(let i=0;i<n;i++) step();
+  toast('已跑完本周：第 '+world.day+' 天 '+world.hour+':00');
+}
+
+$('btnPlay').addEventListener('click',play);
+$('btnStep').addEventListener('click',step);
+$('btnWeek').addEventListener('click',runWeek);
+function jumpTo(day,hour){
+  const wasPlaying=!!timer;
+  if(timer){clearInterval(timer);timer=null;$('btnPlay').textContent='播放'}
+  let guard=0;
+  while((world.day<day||(world.day===day&&world.hour<hour))&&guard++<600) step();
+  if(wasPlaying) play();   // 跳转后恢复播放，避免角色点定格
+  toast('已跳至第 '+world.day+' 天 '+nameOfDay(world.day)+' '+String(world.hour).padStart(2,'0')+':00');
+}
+$('btnJumpRehearse').addEventListener('click',()=>jumpTo(2,9));
+$('btnJumpShow').addEventListener('click',()=>jumpTo(6,15));
+$('btnJumpBusk').addEventListener('click',()=>jumpTo(7,13));
+$('btnReset').addEventListener('click',()=>{reset();play()});
+$('selSpeed').addEventListener('change',()=>{if(timer){clearInterval(timer);timer=null;play()}});
+
+const ACT={actInvite:'invited_perform',actPasture:'pasture_sing',actForage:'forage',actBow:'bow',
+  actDrink:'drink',actRepair:'repair_prop',actCostume:'buy_costume',actMend:'mend_costume',
+  actProp:'buy_prop',actBeg:'beg_supplies'};
+Object.keys(ACT).forEach(btnId=>{
+  $(btnId).addEventListener('click',()=>{
+    const payload=(ACT[btnId]==='pasture_sing')?{target:$('selBioTarget').value}:null;
+    const r=S.manualAction(world,ACT[btnId],payload);
+    if(!r.ok){toast(r.reason);return}
+    renderAll();
+    toast(ACT[btnId]+' 已结算');
+  });
+});
+$('btnApplyParams').addEventListener('click',applyParamInputs);
+$('btnResetParams').addEventListener('click',()=>{
+  S.applyParams(world,S.clone(S.PARAMS));
+  renderParams();renderAll();toast('已恢复默认角色参数');
+});
+function exportParamsFile(){downloadJson(S.exportParams(world),'过日子-角色参数-音乐剧演员.json');toast('已导出可移植角色参数包（roleparams/1.0：24 步口径、动作步数、生效范围、地图契约与运行需求）')}
+$('btnExportParams').addEventListener('click',exportParamsFile);
+$('btnExportParams2').addEventListener('click',exportParamsFile);
+$('btnAltMap').addEventListener('click',()=>switchMap('alt'));
+$('btnDefaultMap').addEventListener('click',()=>switchMap('default'));
+$('fileParams').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  const rd=new FileReader();
+  rd.onload=()=>{
+    try{
+      const data=JSON.parse(rd.result);
+      const isPack=(data.schema==='roleparams/1.0'||!!data.requires);
+      const r=isPack?S.mountRolePack(world,data):S.applyParams(world,data);
+      if(!r.ok){toast(r.reason);return}
+      renderParams();renderAll();
+      toast('已导入角色参数（'+(data.schema||'扁平参数表')+'）'+(r.compat?
+        (' · '+(r.compat.same_map?'同图':'跨图')+'兼容 '+r.compat.cols+'×'+r.compat.rows+' · 地点池保留 '+r.spots_kept+' 条'):''));
+    }catch(err){toast('参数 JSON 解析失败：'+err.message)}
+  };
+  rd.readAsText(f,'utf-8');
+});
+$('fileImage').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  const rd=new FileReader();
+  rd.onload=()=>{world.actor.sprite.type='image';world.actor.sprite.src=rd.result;V3.setActorImage(rd.result);renderActor();toast('已导入图片，2D 小人已挂载图片牌')};
+  rd.readAsDataURL(f);
+});
+$('fileActions').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  const rd=new FileReader();
+  rd.onload=()=>{
+    try{
+      const data=JSON.parse(rd.result);
+      const list=Array.isArray(data)?data:(data.actions||[]);
+      let n=0;
+      list.forEach(x=>{const id=x.action_id||x.id;if(id){S.ACTION_IDS[id]=x.label||x.name||id;n++}});
+      renderAll();toast('已导入 '+n+' 条动作映射');
+    }catch(err){toast('JSON 解析失败：'+err.message)}
+  };
+  rd.readAsText(f,'utf-8');
+});
+$('btnExport').addEventListener('click',()=>{
+  const pack=Object.assign(S.exportParams(world),{
+    schema:'rolepack/1.0',identity:world.actor,state:world.actor,
+    actions:S.ACTION_IDS,sprite:world.actor.sprite,
+    buildings:world.buildings,depot:world.depot,orders:world.orders.slice(-24),
+    hooks:world.hooks,registry:world.registry
+  });
+  downloadJson(pack,'过日子-0.1-音乐剧演员.json');
+  toast('已导出角色包 JSON（含角色参数与步数表）');
+});
+$('viewLeft').addEventListener('click',()=>{V3.rotateView(-0.25);V3.updateViewInfo()});
+$('viewRight').addEventListener('click',()=>{V3.rotateView(0.25);V3.updateViewInfo()});
+$('viewTilt').addEventListener('click',()=>{V3.tiltView(camPitchNext());V3.updateViewInfo()});
+$('viewZoomIn').addEventListener('click',()=>{V3.zoomView(1.15);V3.updateViewInfo()});
+$('viewZoomOut').addEventListener('click',()=>{V3.zoomView(0.87);V3.updateViewInfo()});
+$('viewFocus').addEventListener('click',()=>V3.focusActor(true));
+$('viewReset').addEventListener('click',()=>{V3.resetView();V3.updateViewInfo()});
+let pitchToggle=0;
+function camPitchNext(){pitchToggle=1-pitchToggle;return pitchToggle?0.38:-0.26}
+$('poseGrid').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-pose]');if(!b)return;
+  V3.preview(b.dataset.pose);
+  V3.focusActor(true);
+  renderActor();
+  toast('预览动作：'+V3.POSE_MOTION[b.dataset.pose].label+'（4 秒，已聚焦小人；点「全览」恢复）');
+});
+window.addEventListener('resize',()=>{fitMap();renderActor()});
+const qParam=new URLSearchParams(location.hash?location.hash.slice(1):(location.search||'').slice(1));
+const qPose=qParam.get('pose');
+V3.init($('scene3d'),world,()=>{renderLogs();renderActor()},
+  {pose:V3.POSE_MOTION[qPose]?qPose:null,focus:qParam.get('focus')==='1'});
+buildMap();renderParams();renderAll();
+$('mapCompat').textContent='当前：默认地图 A（44×28）· 角色包可直接移植';
+play();
+// ---------- 独立动作预览室 UI ----------
+const STUDIO_KEYS={
+  sing:['双脚与肩同宽站立，右手持麦克风抬至唇边','左臂随节拍向上划弧，胸腔与头部起伏','张口歌唱，旧戏箱置于脚边'],
+  move:['一脚踩自有滑板车踏板，双手攥住车把两端把套','另一脚周期性向后蹬地，轮子转动，身体前倾','沿道路直角折线滑行，不斜穿'],
+  eat:['停步站定，左手端碗、碗口冒出淡淡热气','右手握筷周期性将食物送至嘴边','头部微低并咀嚼（后台用餐时脚边可见旧戏箱）'],
+  sleep:['平躺静止，头枕手臂、双腿伸直','双眼闭合','胸腔随呼吸缓慢起伏'],
+  drink:['站定，右手举杯、左手叉腰','仰头饮下，躯干微后仰','缓缓放回酒杯'],
+  insomnia:['保持躺姿，反复侧身翻身','头部左右转动、双眼睁开','一手搭额，另一手不安摆动'],
+  hurt:['原地停步，双膝微屈、躯干前倾低头','左手扶肋，右手握住腋拐握把撑地','拄拐稳住身形并轻微颤抖，旧戏箱置于脚边'],
+  interact:['面向对方站立，身体微前倾点头','右臂前伸做递交／接取小物件手势','统一用于拜台、买卖、维修、索物资与驱赶']
+};
+const stMask=$('studioMask'),stPoses=$('stPoses'),stDetail=$('stDetail'),stPhase=$('stPhase'),stInfo=$('stInfo');
+let studioOpen=false,communityWasPlaying=false;
+function renderStudioUI(pose,phase,playing,speed,auto){
+  const M=V3.POSE_MOTION[pose];if(!M)return;
+  Array.from(stPoses.children).forEach(b=>b.classList.toggle('on',b.dataset.pose===pose));
+  const ids=(S.VISUAL_POSES[pose]?S.VISUAL_POSES[pose].ids:[]).map(id=>S.ACTION_IDS[id]||id);
+  stDetail.innerHTML='<b>'+M.label+'</b> · 周期 '+M.cycle.toFixed(2)+'s<div style="margin-top:5px">'+M.desc+'</div>'+
+    '<div class="kf"><b>分镜关键帧</b>'+(STUDIO_KEYS[pose]||[]).map((k,i)=>'<div>'+(i+1)+'. '+k+'</div>').join('')+'</div>'+
+    '<div class="ids"><b>对应结算动作：</b>'+ids.join('、')+'</div>';
+  stPhase.value=Math.round(phase*999);
+  $('stPlay').textContent=playing?'暂停':'播放';
+  $('stAuto').checked=auto;
+  stInfo.textContent=M.label+' · '+Math.round(phase*100)+'% · '+speed.toFixed(2)+'x';
+}
+V3.studioOnPose(pose=>renderStudioUI(pose,0,V3.studio.playing,V3.studio.speed,V3.studio.auto));
+V3.studioOnFrame(renderStudioUI);
+function openStudioUI(pose){
+  studioOpen=true;stMask.hidden=false;
+  communityWasPlaying=timer!==null;
+  $('btnPlay').textContent='播放';clearInterval(timer);timer=null;
+  V3.openStudio($('studioCanvas'),pose||V3.studio.pose);
+  const M=V3.POSE_MOTION[V3.studio.pose];
+  renderStudioUI(V3.studio.pose,V3.studio.phase,V3.studio.playing,V3.studio.speed,V3.studio.auto);
+}
+function closeStudioUI(){
+  if(!studioOpen)return;
+  studioOpen=false;stMask.hidden=true;
+  V3.closeStudio();renderActor();
+  if(communityWasPlaying)play();
+}
+stPoses.innerHTML=V3.STUDIO_POSES.map(id=>'<button data-pose="'+id+'">'+V3.POSE_MOTION[id].label+'</button>').join('');
+stPoses.addEventListener('click',e=>{
+  const b=e.target.closest('button[data-pose]');if(!b)return;
+  V3.studioSetPose(b.dataset.pose);
+  renderStudioUI(b.dataset.pose,0,V3.studio.playing,V3.studio.speed,V3.studio.auto);
+});
+$('btnStudio').addEventListener('click',()=>openStudioUI());
+$('stClose').addEventListener('click',closeStudioUI);
+stMask.addEventListener('click',e=>{if(e.target===stMask)closeStudioUI()});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&studioOpen)closeStudioUI()});
+$('stPlay').addEventListener('click',()=>{
+  V3.studioSetPlaying(!V3.studio.playing);
+  renderStudioUI(V3.studio.pose,V3.studio.phase,V3.studio.playing,V3.studio.speed,V3.studio.auto);
+});
+$('stSlow').addEventListener('click',()=>{
+  V3.studioSetSpeed(Math.max(0.15,V3.studio.speed/1.4));
+  renderStudioUI(V3.studio.pose,V3.studio.phase,V3.studio.playing,V3.studio.speed,V3.studio.auto);
+});
+$('stFast').addEventListener('click',()=>{
+  V3.studioSetSpeed(Math.min(3,V3.studio.speed*1.4));
+  renderStudioUI(V3.studio.pose,V3.studio.phase,V3.studio.playing,V3.studio.speed,V3.studio.auto);
+});
+function studioStepPose(d){
+  const i=V3.STUDIO_POSES.indexOf(V3.studio.pose);
+  const next=V3.STUDIO_POSES[(i+d+V3.STUDIO_POSES.length)%V3.STUDIO_POSES.length];
+  V3.studioSetPose(next);
+  renderStudioUI(next,0,V3.studio.playing,V3.studio.speed,V3.studio.auto);
+}
+$('stPrev').addEventListener('click',()=>studioStepPose(-1));
+$('stNext').addEventListener('click',()=>studioStepPose(1));
+stPhase.addEventListener('input',()=>{
+  V3.studioSetPlaying(false);
+  V3.studioSetPhase(Number(stPhase.value)/999);
+  renderStudioUI(V3.studio.pose,V3.studio.phase,false,V3.studio.speed,V3.studio.auto);
+});
+$('stAuto').addEventListener('change',e=>{
+  V3.studioSetAuto(e.target.checked);
+  if(e.target.checked)V3.studioSetPlaying(true);
+  renderStudioUI(V3.studio.pose,V3.studio.phase,V3.studio.playing,V3.studio.speed,V3.studio.auto);
+});
+$('stYawL').addEventListener('click',()=>V3.cam.yaw-=0.3);
+$('stYawR').addEventListener('click',()=>V3.cam.yaw+=0.3);
+$('stResetCam').addEventListener('click',()=>V3.studioResetCam());
+window.__demo={getWorld:()=>world,step,reset,jumpTo,switchMap,view:V3,openStudio:openStudioUI,closeStudio:closeStudioUI,
+  afterLayout:()=>{renderLogs();renderActor()},
+  exportParams:S.exportParams,applyParams:S.applyParams,mountRolePack:S.mountRolePack,checkMapCompat:S.checkMapCompat};
+if(qParam.get('studio')!==null){
+  const sp=qParam.get('studio');
+  const startPose=V3.POSE_MOTION[sp]?sp:(V3.POSE_MOTION[qPose]?qPose:'sing');
+  openStudioUI(startPose);
+}
+})();
+</script>
+</body>
+</html>
